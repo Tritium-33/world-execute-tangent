@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>相切　/　world.execute(me);</title>
+<style>
+:root{color-scheme:dark;--red:#fa3526;--ivory:#f6f1e7;--quiet:#aaa8a4;--hair:#343434}
+*{box-sizing:border-box}
+body{margin:0;background:#0d0e10;color:var(--ivory);font:15px/1.55 "Bahnschrift","Noto Sans SC","Microsoft YaHei",sans-serif}
+button,a{color:inherit;background:none;font:inherit;cursor:pointer;border:0;padding:0;text-decoration:none}
+button:hover,a:hover,button:focus-visible{color:white}
+button:focus-visible,a:focus-visible{outline:2px solid var(--red);outline-offset:4px}
+[hidden]{display:none!important}
+.page{width:min(96vw,1920px,calc((100vh - 190px)*1.77778));margin:auto;min-width:min(96vw,710px)}
+.open .page{width:min(96vw,2060px,calc((100vh - 174px)*2.4))}
+header,footer,.controls,.brand,.tools,.right{display:flex;align-items:center}
+header{min-height:74px;justify-content:space-between;gap:12px}
+.brand{gap:14px;white-space:nowrap}
+.logo{height:32px;width:39px;flex:none}
+h1{font-size:22px;letter-spacing:.2em;font-weight:900;line-height:1;margin:0}
+.artist{color:var(--quiet);font-size:14px}
+.tools{font-weight:600;gap:18px}
+.choice{padding:6px 11px;border:1px solid var(--hair);font-size:13px;color:var(--quiet)}
+.choice.active{color:var(--ivory);border-color:var(--ivory)}
+#tray{margin-left:4px;display:flex;align-items:center;gap:10px}
+#tray:before{content:"";width:20px;height:3px;background:var(--red);transform:rotate(-19deg)}
+#tray[aria-expanded=true],#trace[aria-expanded=true],#math[aria-expanded=true]{color:var(--red)}
+#trace,#math{white-space:nowrap}
+main{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;align-items:stretch}
+.open main{grid-template-columns:minmax(0,1fr) minmax(320px,26%)}
+.film{width:100%;background:#000;align-self:center;position:relative;aspect-ratio:16/9}
+video{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
+video:fullscreen{width:100%;height:100%;background:black}
+#error{padding:20px;position:absolute;top:20%;left:10%;right:10%;color:#fff;background:#222}
+aside{border-top:1px solid var(--hair);display:flex;flex-direction:column;justify-content:center;gap:16px}
+aside h2{margin:0;font-size:17px;font-weight:750}
+aside .right{justify-content:space-between;padding-top:12px}
+#again,#mirror{color:var(--ivory);font-size:13px;border-bottom:1px solid var(--red)}
+#scans{display:grid; grid-template-columns:repeat(3,1fr);gap:13px 9px}
+.stamp{min-width:0;color:var(--quiet);font:12px/1.6 Consolas,monospace;letter-spacing:.04em}
+.stamp div:first-child{background-color:#000;background-image:url("WE-08-XII.jpg");background-size:400% 300%;aspect-ratio:16/9}
+.tracing .stamp div:first-child{background-image:url("WE-08-trace.jpg");background-size:303.90625% 408.68056%}
+.tracing.motif .stamp div:first-child{background-image:url("WE-08-motif.jpg")}
+.stamp div:last-child{display:flex;justify-content:space-between;align-items:center;padding:3px 0;color:inherit}
+.stamp[aria-current="true"] div:first-child,.stamp:hover div:first-child{outline:1px solid var(--red)}
+.stamp[aria-current="true"]{color:var(--red)}
+.tip{color:var(--quiet);font-size:13px;margin:0;line-height:1.78}
+footer{border-top:1px solid var(--hair);margin-top:16px;padding:14px 0 15px;justify-content:space-between;gap:15px}
+time{font:15px Consolas,monospace;letter-spacing:.03em;white-space:nowrap}
+.controls{gap:16px;color:var(--quiet);font-size:14px}
+#play{color:var(--ivory);font-weight:bold;min-width:3em}
+#prev,#next{font-size:20px;line-height:1}
+.right{gap:14px}
+.sep{color:#5e5e5e}
+.footnote{color:var(--quiet);font-size:13px}
+.markers{display:flex;align-items:center;gap:16px;color:var(--quiet);font-size:13px}
+#cue{font:inherit;color:inherit;min-width:10em;padding:.24em .35em;border:1px solid var(--hair);background:#111214}
+#cycle{display:flex;align-items:center;gap:.4em;white-space:nowrap}
+#cycle[aria-pressed="true"]{color:var(--red)}
+#cycle svg{width:17px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:square}
+.warning{color:#b9b3ab;margin:.1em 0 .64em;font-size:12px;letter-spacing:.012em}
+.warning b{color:var(--ivory);font:12px Consolas,monospace}
+@media(max-width:1024px){.footnote{display:none}.controls,.markers{gap:12px}}
+@media(max-width:650px){
+  footer{flex-wrap:wrap;column-gap:6px;row-gap:12px}
+  .markers{order:3;width:100%;justify-content:space-between}
+  #cue{min-width:13em}
+  .warning{padding:.3em 4vw 1.4em}
+  .tip{padding-bottom:12px}
+}
+#direct{color:var(--ivory);font-size:13px}
+@media(max-width:1100px){
+.open main{grid-template-columns:1fr}
+aside{gap:8px}
+#scans{grid-template-columns:repeat(6,1fr)}
+}
+@media(max-width:740px){
+.page{width:100%;min-width:0}
+.open .page{width:100%}
+header,footer,aside{margin:0 4vw}
+header{min-height:62px}
+h1{font-size:18px}.brand{gap:7px}
+.logo{width:29px}
+#tray{gap:4px}#tray:before,.artist,.footnote{display:none}
+.tools{gap:10px;font-size:13px}.choice{padding:5px 7px}
+time{font-size:12px}.controls{font-size:12px;gap:12px}
+#scans{grid-template-columns:repeat(3,1fr)}
+main{gap:12px}
+}
+@media(max-width:500px){
+  .choice{padding:4px 6px;font-size:12px}
+  .tools{gap:9px;font-size:12px}
+  header{column-gap:4px}
+  h1{letter-spacing:.12em}
+  #tray{margin-left:0}
+}
+@media(max-width:376px){
+  .logo{display:none}.tools{gap:7px}h1{font-size:15px}
+}
+@media(max-width:340px){
+  .brand{display:none}
+  .tools{width:100%;justify-content:space-between}
+}
+
+button[disabled]{opacity:.4;cursor:default}
+button[aria-pressed=true]:not(.choice),#lab[aria-expanded=true]{color:var(--red)}
+header{flex-wrap:wrap;margin-bottom:6px;min-height:66px}
+.tools{flex-wrap:wrap;gap:18px;white-space:nowrap}
+#lab,#titleToggle{display:flex;align-items:center;gap:8px}
+#lab:before{content:">_";font:bold 14px Consolas,monospace;color:var(--red);display:inline-block}
+#letters,#held{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+#held{z-index:0}
+.film{overflow:hidden;cursor:pointer;isolation:isolate}
+.film:fullscreen{height:100vh;width:100vw;display:grid;place-items:center;background:#000}
+.film:fullscreen video,.film:fullscreen #held,.film:fullscreen #letters{width:min(100vw,177.7778vh);height:auto;aspect-ratio:16/9;inset:50% 0 auto 50%;transform:translate(-50%,-50%)}
+#big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;border:1px solid #fff9;border-radius:50%;background:#0a0a0dcc;color:white;width:64px;height:64px;box-shadow:0 0 32px #0009;transition:background .2s}
+#big:hover{background:#ce201a}
+#big svg{width:20px;height:20px;margin-left:3px;fill:currentColor}
+#timeline{display:flex;position:relative;margin-top:12px;margin-bottom:-4px;height:18px;align-items:center}
+#timeline::before{content:'';width:100%;position:absolute;background:linear-gradient(90deg,var(--red) var(--now,0%),#515258 var(--now,0%));height:3px;top:7px;left:0}
+#position{width:100%;cursor:pointer;z-index:1;appearance:none;background:transparent;padding:0;margin:0;outline:none;height:100%}
+#position:focus-visible{outline:1px solid #f7e3d7}
+#position::-webkit-slider-runnable-track{background:none;border:0}
+#position::-webkit-slider-thumb{appearance:none;box-shadow:0 0 3px #000;background:var(--ivory);border:none;width:10px;height:10px;border-radius:50%;margin-top:-1px}
+#position::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:var(--ivory);border:none}
+#position::-moz-range-track{background:none}
+.pip{height:3px;width:2px;pointer-events:none;position:absolute;top:7px;background:#0d0e10}
+footer{margin-top:3px;border:0;padding:7px 0 9px}
+footer .right{gap:14px}#full,#mute{font-size:13px;white-space:nowrap}
+#volume{accent-color:var(--red);width:65px;min-width:0;cursor:pointer}
+#eclipse{display:flex;gap:8px;flex-wrap:wrap}
+#eclipse button,#eclipse a{font-size:13px;padding:4px 0;border-bottom:1px solid #714039}
+.calculator .page{width:min(97vw,2416px,calc((100vh - 184px)*2.73))}
+.calculator main{grid-template-columns:minmax(224px,16.64%) minmax(0,1fr) minmax(224px,16.64%);gap:18px;align-items:center}
+.bank{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:clamp(9px,.95vw,23px);font-size:clamp(12px,.82vw,18px);padding:4px 0;min-width:0}
+.bank .cap,.bank .pair,.bank .row,.bank .split{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.cap{font-size:1em;border-top:1px solid #655e57;border-bottom:1px solid var(--hair);padding:.66em 0}
+.cap b{font:700 1.1em Consolas,monospace;letter-spacing:.06em;white-space:nowrap}
+.cap b:before{content:'';display:inline-block;background:var(--ivory);height:.62em;width:.62em;margin-right:.433em}
+.cap span,.cap button{color:var(--quiet);font-size:.96em}
+#outputBank .cap b,#inputBank .lit,.caret,#keep,#p0+.pair,#prob0,#stream{color:var(--red)}
+#outputBank .cap b:before{background:var(--red)}
+.mono{font-family:Consolas,'Cascadia Mono',monospace}
+.bank .console{font-size:1.05em;line-height:1.62}
+.console i{display:inline-block;width:6px;height:11px;margin-left:5px;background:var(--red);animation:waiting 1.13s steps(2,end) infinite}
+@keyframes waiting{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.console i{animation:none}}
+.bank canvas{width:100%;display:block}
+.help{margin:0;min-height:3.25em;color:#aba9a5;font-size:.948em;line-height:1.6}
+#statusLog,#length{color:#94928e;font-size:.932em}
+#keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#keys button{height:1.981em;font:1.39em 'Segoe UI Symbol',monospace;background:#151619;border:1px solid #474645}
+#keys button.focus{border-color:var(--ivory)}
+.split button{flex:1;line-height:1;font-weight:bold;letter-spacing:.04em;padding:.672em .2em;border:1px solid var(--hair)}
+#keep{border-color:#82271e}
+.bank button:hover:not([disabled]){color:var(--ivory)}
+#keys button:hover,.split button:hover,#keep:hover{background:var(--red);color:#0a0a0b;border-color:var(--red)}
+.bank .row button{font-size:.961em;border-bottom:1px solid #654744;padding:.23em 0}
+.gauge{background:var(--hair);height:5px;margin-top:.197em}
+.gauge div{width:0;height:100%;background:var(--ivory)}#p0{background:var(--red)}
+.gauge+.pair{margin-top:.69em}
+#stream{min-height:1.5em;overflow-wrap:anywhere}
+#explain{color:#92918e;border-top:1px solid var(--hair);padding:.74em 0;margin-top:4px;font-size:13px}
+@media(max-width:1189px){
+  .calculator main{grid-template-columns:1fr 1fr;align-items:start;gap:16px;row-gap:18px}
+  .calculator .film{grid-column:1 / -1;grid-row:1}
+  .bank{width:100%;max-width:410px;justify-self:center;align-self:start;gap:10px}
+  .bank canvas{max-height:146px;object-fit:contain}
+  /* Keep the transport directly below the image on compact screens. */
+  .calculator .page{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;width:min(96vw,calc(159vh - 186px))}
+  .calculator main{display:contents}
+  .calculator header,.calculator .film,.calculator footer,.calculator #timeline,.calculator #explain,.calculator .warning{grid-column:1 / -1;grid-row:auto}
+  .calculator header{order:0}.calculator .film{order:1}.calculator #timeline{order:2}
+  .calculator footer{order:3}.calculator .warning{order:4}.calculator .bank{order:5}
+  .calculator #explain{order:6}
+}
+@media(max-width:1050px){.artist{display:none}.tools{gap:12px}.brand{gap:9px}.footnote{display:none}}
+@media(max-width:880px){#volume{display:none}#direct{display:none}.controls,.markers{gap:10px}.tools{font-size:14px}}
+@media(max-width:740px){
+  .page,.calculator .page{width:100%;min-width:0}
+  .calculator .page{padding:0 3vw;column-gap:4vw}
+  .calculator header,.calculator footer,.calculator #timeline,.calculator .warning{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
+  #timeline{margin-left:4vw;margin-right:4vw}
+  header{min-height:0;padding:12px 0;gap:10px;margin-bottom:0}
+  .tools{gap:10px;font-size:12px}
+  .warning{padding-bottom:9px}
+  #lab{gap:2px}
+  .controls{gap:11px} #prev,#next{padding:0 6px}
+  #big{width:45px;height:45px}
+  footer .right{gap:9px}#full,#mute{font-size:12px}
+  .calculator main{column-gap:14px}.bank{font-size:12px}
+  #explain{font-size:12px}
+}
+@media(max-width:610px){
+  .tools{width:100%;justify-content:space-between;gap:6px;flex-wrap:wrap}
+  .artist{display:inline-block;font-size:12px}.brand{display:flex;gap:10px}
+  .brand .logo{display:block}
+  .bank{font-size:11.5px}.bank .row{flex-wrap:wrap}
+  .bank .cap{align-items:flex-start;flex-wrap:wrap}
+  .cap b{font-size:1em}#lab:before{display:none}
+  #keys{gap:2px}#keys button{font-size:1.17em}
+  #stream{font-size:11px}.bank .console{font-size:.883em}
+  .bank .split{gap:6px}.bank .row button{font-size:.948em}
+}
+@media(max-width:380px){.tools{font-size:11px}.choice{padding:4px}#keys button{font-size:12px}.controls{gap:5px}.bank .row{gap:6px}}
+@media(max-width:469px){
+  header{gap:8px}
+  .tools{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px 10px}
+  .tools > div{grid-column:span 2;justify-self:start}
+  .tools #titleToggle{grid-column:3}.tools #lab{grid-column:4}
+  .tools #tray{grid-column:span 2;justify-self:end}
+  .stamp{font-size:11px;letter-spacing:0}
+}
+@media(max-width:1100px){
+ .open .page{display:flex;flex-direction:column}
+ .open main{display:contents}
+ .open header{order:0}
+ .open .film{order:1}
+ .open #timeline{order:2}
+ .open footer{order:3}
+ .open .warning{order:4}
+ .open #picks{order:5;padding-bottom:12px}
+ .open .tip{padding-bottom:0}
+}
+@media(max-width:740px){
+ .open #study{order:1;font-size:12px}
+ .open #scans{order:2}
+ .open #eclipse{order:3}
+ .open .tip{order:4}
+ .open .warning{padding-bottom:.5em}
+}
+
+#transport{display:contents}
+.film:fullscreen #transport{
+  display:block;position:absolute;bottom:0;left:0;right:0;z-index:5;cursor:auto;
+  background:linear-gradient(transparent,rgba(0,0,0,.96));padding:18px 3vw 8px;transition:opacity .3s
+}
+.film:fullscreen #timeline,.film:fullscreen footer{margin-left:0;margin-right:0}
+.film:fullscreen.quiet{cursor:none}
+.film:fullscreen.quiet #transport{opacity:0;pointer-events:none}
+#big{z-index:2}#error{z-index:3}
+@media(max-height:600px) and (orientation:landscape){
+  .page,.open .page,.calculator .page{width:96vw}
+}
+
+#study{font-size:13px;letter-spacing:.02em;margin:0;line-height:1.65;color:#c2bdb5}
+#study strong{display:block;color:var(--ivory);margin-bottom:3px}
+#study strong:before{content:' ';display:inline-block;vertical-align:middle;width:5px;height:11px;background:var(--red);margin-right:7px}
+#orbit{background:#100f11;border:1px solid #493f3c;padding:0;width:min(94vw,calc(151vh - 220px),1800px);min-width:min(94vw,510px);color:var(--ivory)}
+#orbit::backdrop{background:#08070adf}
+#turn{position:static;aspect-ratio:16/9;cursor:pointer;background:black}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:17px;padding:1em 1.15em;font-size:14px}
+#orbit h2{margin:0;font-weight:bold;font-size:1.03em}
+.arc{white-space:nowrap;padding-bottom:.6em}
+#bearing{flex-grow:1;min-width:15px;accent-color:#fa3526;cursor:pointer}
+#angle{font:15px Consolas,monospace;color:var(--red);min-width:7.2ch;text-align:right}
+@media(max-width:480px){.arc{gap:7px;padding-inline:9px}#angle{font-size:12px}}
+#run{color:var(--ivory);font-weight:bold;min-width:2.6em}
+.under{color:#b5b1ac;font-size:13px;border-top:1px solid var(--hair);margin-top:.6em}
+.under a{color:var(--ivory);white-space:nowrap;border-bottom:1px solid var(--red)}
+@media(max-width:650px){.bar{font-size:12px;gap:10px}.under{align-items:flex-start}}
+@media(min-width:1101px) and (max-height:822px){aside{gap:9px}#scans{gap:6px 9px}.tip{font-size:12px}#study{font-size:12px}}
+</style>
+<div class="page">
+<header>
+ <div class="brand">
+  <svg class="logo" viewBox="0 0 42 36" aria-hidden="true"><path d="M1 31L41 12" stroke="#ff3826" stroke-width="4"/><circle cx="21" cy="12" r="6.5" fill="none" stroke="#f6f1e7" stroke-width="2.7"/></svg>
+  <h1>相切</h1><span class="artist">world.execute(me);</span>
+ </div>
+ <div class="tools">
+  <div><button class="choice active" id="hd" aria-pressed="true">1080p</button><button class="choice" id="uhd" aria-pressed="false">4K</button></div>
+  <button id="titleToggle" aria-pressed="true">英文字幕</button>
+  <button id="lab" aria-expanded="false" aria-controls="inputBank outputBank">双终端</button>
+  <button id="trace" aria-controls="picks" aria-expanded="false">动作回看</button>
+  <button id="math" aria-controls="picks" aria-expanded="false">数学显影</button>
+  <button id="tray" aria-controls="picks" aria-expanded="false">十二次执行</button>
+ </div>
+</header>
+<main>
+<section id="inputBank" class="bank" hidden aria-label="输入与训练">
+ <div class="cap"><b>STDIN</b><span id="sourceTag">跟片</span></div>
+ <div class="console mono">
+  <div><span class="caret">$</span> <span id="signal">decoder --probe</span><i></i></div>
+  <div id="statusLog"></div>
+ </div>
+ <canvas id="movement" width="520" height="172" role="img" aria-label="白色输入和红色预测的轨迹"></canvas>
+ <div class="pair"><b>手势输入</b><span class="mono" id="length">5 tokens</span></div>
+ <div id="keys"></div>
+ <p class="help">点符号改动作。白线是输入，红线是模型猜的下一步。</p>
+ <div class="pair"><b>把这次选择记为</b></div>
+ <div class="split">
+  <button id="keep" type="button">STAY</button>
+  <button id="exit" type="button">LEAVE</button>
+ </div>
+ <div class="row"><button id="undo" disabled>撤回</button><button id="rewind">初始权重</button><button id="sync">跟随影片</button></div>
+</section>
+ <div class="film" id="screen">
+  <video id="v" playsinline preload="metadata" poster="WE-08.jpg" src="WE-08-clean.mp4" aria-label="相切　音乐短片"></video>
+  <canvas id="held" width="1920" height="1080" aria-hidden="true" hidden></canvas>
+  <canvas id="letters" width="1920" height="1080" aria-hidden="true" hidden></canvas>
+  <button id="big" type="button" title="播放影片" aria-label="播放影片"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 1 L19 10 L3 19 Z"/></svg></button>
+  <p id="error" hidden>请把 WE-08-preview.mp4 或 WE-08-clean.mp4 放到审片页旁边，再重新打开此页。</p>
+ </div>
+<section id="outputBank" class="bank" hidden aria-label="激活与预测">
+ <div class="cap"><b id="viewTitle">FFN.02</b><button id="heads" aria-label="切换神经元和注意力视图">看注意力 ↗</button></div>
+ <canvas id="neurons" width="520" height="315" role="img" aria-label="当前手势的神经元激活与注意力权重"></canvas>
+ <div class="pair mono"><span id="metricLabel">loss</span><strong id="meter"></strong></div>
+ <div class="odds">
+  <div class="pair mono"><b id="cand0">STAY</b><b id="prob0"></b></div>
+  <div class="gauge"><div id="p0"></div></div>
+  <div class="pair mono"><b id="cand1">LEAVE</b><b id="prob1"></b></div>
+  <div class="gauge"><div id="p1"></div></div>
+ </div>
+ <div class="row"><button id="mask" aria-pressed="false">屏蔽 LEAVE</button><button id="extrapolate">续写一步 ↗</button></div>
+ <div class="readout mono" id="stream">—</div>
+ <p class="help" id="netStatus" aria-live="polite"></p>
+</section>
+ <aside id="picks" hidden>
+  <div class="right"><h2 id="heading">十二次执行</h2><button id="mirror" hidden>前后对照 ↔</button><button id="again">连播这一段 ↗</button></div>
+  <div id="scans"></div>
+  <div id="eclipse"><button data-sec="160.21">计数</button><button data-sec="161.8">封闭</button><button data-sec="164.10">独自续写</button><button data-sec="206.90">曲末</button><button id="pivot" aria-haspopup="dialog">绕到侧面 ↗</button><button id="order" aria-haspopup="dialog">无限递归 ↗</button></div>
+  <p id="study"></p>
+  <p class="tip"><span id="usage">点一格停在对应的重音。</span>时间码最后两位为帧号，每秒 60 帧。方向键 ← → 逐帧查看，空格键播放或暂停。</p>
+ </aside>
+</main>
+<div id="transport">
+<div id="timeline"><input id="position" type="range" min="0" max="12447" step="1" value="0" aria-label="定位画面"></div>
+<footer>
+ <div class="controls">
+  <button id="play">播放</button><button id="prev" aria-label="上一帧" title="上一帧">‹</button><time id="tc">00:00:00</time><button id="next" aria-label="下一帧" title="下一帧">›</button>
+ </div>
+ <div class="markers"><select id="cue" aria-label="跳至段落"></select><button id="cycle" aria-pressed="false" title="循环播放当前片段"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9V7q0-3 3-3h10l-2.6-2.6M17 11v2q0 3-3 3H4l2.6 2.6M16 4l-2.6 2.6M4 16l2.6-2.6"/></svg><span>循环此段</span></button></div>
+ <div class="right"><span class="footnote">03:27:28　 /　60 fps</span><button id="mute" type="button">静音</button><input id="volume" type="range" min="0" max="1" value="1" step=".01" aria-label="音量"><button id="full" type="button">全屏</button><a href="WE-08.mp4" id="direct" target="_blank" rel="noopener">打开影片 ↗</a></div>
+</footer>
+</div>
+<p class="warning"><b>02:28 — 02:42</b>　含连续明暗闪烁，可点「十二次执行」查看静帧。</p>
+<p id="explain" hidden>两侧显示一台有 9,992 个参数的手势 Transformer。开场回放训练记录。点「初始权重」回到训练后的起点，试着把同一动作连续记为 LEAVE，再换成 STAY。实验只在本页内存中运行，「跟随影片」会清除实验。</p>
+</div>
+<dialog id="orbit" aria-labelledby="orbitTitle">
+ <div class="bar">
+  <h2 id="orbitTitle">同一瞬间　/　改变视角</h2>
+  <button id="shut" autofocus>关闭 ×</button>
+ </div>
+ <video id="turn" muted playsinline preload="none" src="WE-08-parallax.mp4" aria-label="滑动转动摄影机，查看巨构背后的白环"></video>
+ <div class="bar arc">
+  <button id="run">暂停</button><button id="front">正面</button>
+  <input type="range" min="0" max="300" step="1" id="bearing" value="0" aria-label="摄影机偏转">
+  <button id="side">侧面</button><output id="angle">00.0°</output>
+ </div>
+ <div class="bar under">
+  <span id="arcInfo">拖动滑杆，沿弧线绕过遮挡物。白环、连线和矩阵都固定在原位。</span>
+  <a id="arcPrint" href="WE-08-parallax.jpg" target="_blank" rel="noopener">正侧对照 ↗</a>
+ </div>
+</dialog>
+<script src="network-data.js"></script>
+<script src="decoder.js"></script>
+<script src="caption-data.js"></script>
+<script src="booth.js"></script>
+<script>
+"use strict"
+const $ = id => document.getElementById(id)
+const v = $("v")
+const peaks = [148.311,149.251,150.166,151.096,152.011,152.941,153.866,154.791,155.696,156.636,157.556,158.476].map(t=>Math.round(t*60))
+const two = n => String(n).padStart(2,"0")
+const clock = n => [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(two).join(":")
+let current = 0
+let segment = false
+let high = false
+let compact = false
+let pendingSwitch=null
+const held=$("held")
+function caption(n){
+  const cv=$('letters')
+  if(!showSubs||!window.captionData){
+    cv.hidden=true
+    return
+  }
+  const {lines,glyphs,y,pixel}=window.captionData
+  const line=lines.find(([a,b])=>a<=n&&n<b)
+  cv.hidden=!line
+  if(!line)return
+  const [start,stop,message,cuts]=line
+  const count=cuts.filter(t=>n>=t).length
+  const tail=n-cuts.at(-1)
+  const cursor=tail<13||(tail>=28&&(tail-28)%31<13)
+  const key=start+':'+count+':'+cursor
+  if(key===cv.dataset.drawn)return
+  cv.dataset.drawn=key
+  const g=cv.getContext('2d')
+  g.clearRect(0,0,cv.width,cv.height)
+  const left=Math.round(960-(message.length*6*pixel-pixel)/2)
+  const width=6*pixel
+  g.lineJoin='round'
+  function stamp(x,shape,color){
+    g.beginPath()
+    for(const [p,q,w,h] of shape)g.rect(x+pixel*p,y+pixel*q,pixel*w,pixel*h)
+    g.lineWidth=3.85
+    g.strokeStyle='rgba(5,4,8,.79)'
+    g.stroke()
+    g.fillStyle=color
+    g.fill()
+  }
+  const flame='#ff3833'
+  stamp(left-33,glyphs['>'],flame)
+  for(let i=0;i<count;i++)stamp(left+i*width,glyphs[message[i]],'#ffefe1')
+  if(cursor)stamp(left+count*width,[[0,5,4,2]],flame)
+}
+let showSubs=true
+const screenBox=$("screen")
+const track=$("position")
+function linkFile(){
+  if(!high&&compact){
+    $("direct").href="WE-08-preview.mp4"
+    $("direct").title="打开 720p 无字幕预览版"
+    return
+  }
+  $("direct").href=high?"WE-08-4K.mp4":showSubs?"WE-08.mp4":"WE-08-clean.mp4"
+  $("direct").title=high?"打开无字幕版 4K 母版":showSubs?"打开含英文字幕的 1080p 影片":"打开无字幕版 1080p 影片"
+}
+function station(on){
+  for(const name of ["inputBank","outputBank","explain"])$(name).hidden=!on
+  $("lab").setAttribute("aria-expanded",String(on))
+  document.body.classList.toggle("calculator",on)
+  if(on){
+    $("picks").hidden=true
+    document.body.classList.remove("open")
+    for(const name of ["trace","math","tray"])$(name).setAttribute("aria-expanded","false")
+  }
+  booth.show(on)
+}
+$("lab").onclick=()=>station(!booth.active)
+$("titleToggle").onclick=()=>{
+  showSubs=!showSubs
+  $("titleToggle").setAttribute("aria-pressed",String(showSubs))
+  caption(current)
+  linkFile()
+}
+$("big").onclick=toggle
+v.onclick=toggle
+v.ondblclick=()=>full()
+track.oninput=()=>{
+  segment=false
+  const n=Number(track.value)
+  if(loopIndex>=0)looping(cueAt(n))
+  jump(n)
+}
+$("volume").oninput=e=>{
+  v.volume=Number(e.target.value)
+  v.muted=v.volume===0
+}
+$("mute").onclick=()=>{
+  if(v.volume===0){v.volume=.6;v.muted=false}
+  else v.muted=!v.muted
+}
+v.onvolumechange=()=>{
+  $("mute").textContent=(v.muted||v.volume===0)?"恢复声音":"静音"
+  $("volume").value=v.muted?0:v.volume
+}
+function full(){
+  if(document.fullscreenElement){document.exitFullscreen();return}
+  if(screenBox.requestFullscreen)screenBox.requestFullscreen().catch(()=>{})
+  else if(v.webkitEnterFullscreen)v.webkitEnterFullscreen()
+}
+$("full").onclick=full
+let hideTimer
+function reveal(){
+  clearTimeout(hideTimer)
+  screenBox.classList.remove("quiet")
+  hideTimer=setTimeout(()=>{
+    if(document.fullscreenElement&&!v.paused&&!$("transport").matches(":hover"))
+      screenBox.classList.add("quiet")
+  },2200)
+}
+document.addEventListener("fullscreenchange",()=>{
+  const full=document.fullscreenElement===screenBox
+  const transport=$("transport")
+  $("full").textContent=full?"退出全屏":"全屏"
+  if(full)screenBox.append(transport)
+  else document.querySelector("main").after(transport)
+  reveal()
+})
+screenBox.onpointermove=reveal
+screenBox.onfocusin=reveal
+function placeMarkers(){
+  for(const {n,label} of cues.slice(1)){
+    const pip=document.createElement("span")
+    pip.className="pip"
+    pip.style.left=(n/12447*100)+"%"
+    pip.title=label
+    $("timeline").append(pip)
+  }
+  for(const el of $("eclipse").querySelectorAll("button[data-sec]"))
+    el.onclick=()=>{
+      const t=Number(el.dataset.sec)
+      const title=document.createElement("strong")
+      title.textContent=el.textContent
+      const meaning=t<161?"左端重放了六次离开，右端只认得六次留下。中间空了。":t<163?"叶片在镜头和白环之间合拢。点「绕到侧面」，还能看见它在发光。":t<202?"白色指针按下停顿，红线却把它划掉。模型把自己上一次的输出送回输入端。":"两侧熄灭。同一个球面既是上一重的外壁，又是下一重的起点。点「无限递归」，慢慢退远一重。"
+      $("study").replaceChildren(title,document.createTextNode(meaning))
+      seek(Math.round(t*60))
+    }
+}
+const cast=["定心","第一球面","正八面体","第二球面","正二十面体","第三球面","正十二面体","第四球面","正四面体","第五球面","立方体","第六球面"]
+const frameAt=b=>Math.round((.166+b*60/130)*60)
+const maths = [69.96,74.81,76.68,79.91,81.55,82.39,85.19,91.59,98.77,104.78,108.19,111.19].map(frameAt)
+const seal = frameAt(350.223)
+const mathKeys=["停顿的坐标","一次回看","旋转位置编码","圆与正弦","注意力","割线","切线","滑动窗口","电流与激活","对数螺线","收束","自然常数 e"]
+
+const gestures = [14.36,21.84,28.6,58.4,139.8,241.34,247.28,252.548,268.815,284.6,390.11,395.88].map(b=>Math.round((.166+b*60/130)*60))
+let points = peaks
+const cards = []
+const cues = [
+ [0,"开场"],[8,"手势"],[32,"活字片名"],[52,"停顿"],[64,"词嵌入"],[72,"旋转位置编码"],[78.66,"圆与正弦"],
+ [84,"切线"],[88,"递归"],[96,"电流"],[101,"螺旋城"],[108.1,"自然常数 e"],[112,"2017 纪元"],[120,"残差"],
+ [128,"选择"],[136,"Softmax"],[144,"房间"],[160,"变形"],[176,"猫眼"],[184,"日食"],[192,"角色互换"],
+ [200,"昼夜"],[208,"交换"],[216,"预判"],[224,"回声"],[240,"离开"],[256,"删去"],[272,"神殿"],
+ [288,"间奏"],[320,"十二次执行"],[344,"计数"],[350,"封闭"],[352,"独自续写"],[384,"重演"],[400,"代数"],
+ [416,"尾声"],[445,"无限递归"]
+].map(([b,label])=>({n:b===0?0:Math.ceil((.166+b*60/130)*60-1e-7),label}))
+const menu = $("cue")
+const cycle = $("cycle")
+cues.forEach(({n,label},i)=>menu.add(new Option(clock(n).slice(0,5)+"　"+label,i)))
+const cueAt = n => Math.max(0, cues.findLastIndex(p=>p.n<=n))
+let loopIndex = -1
+function looping(at){
+  loopIndex=at
+  cycle.setAttribute("aria-pressed",String(at>=0))
+}
+function jump(n){
+  $("big").hidden=true
+  const t=(n+.28)/60
+  if(pendingSwitch)pendingSwitch.time=t
+  v.currentTime=t
+  show(n)
+}
+cycle.onclick=()=>{
+  segment=false
+  looping(loopIndex<0?cueAt(current):-1)
+  if(loopIndex>=0 && v.paused){
+    jump(cues[loopIndex].n)
+    v.play().catch(()=>{})
+  }
+}
+menu.onchange=()=>{
+  segment=false
+  const i=Number(menu.value)
+  if(loopIndex>=0)looping(i)
+  jump(cues[i].n)
+  menu.blur()
+}
+v.onended=()=>{
+  if(loopIndex===cues.length-1){
+    jump(cues[loopIndex].n)
+    v.play().catch(()=>{})
+  }
+}
+function show(n){
+  current = Math.min(12447,Math.max(0,n))
+  $("tc").textContent = clock(current)
+  track.value=current
+  track.setAttribute("aria-valuetext",clock(current))
+  $("timeline").style.setProperty("--now",(100*current/12447)+"%")
+  caption(current)
+  if(booth.active)booth.step(current/60)
+  if(document.activeElement!==menu)menu.selectedIndex=cueAt(current)
+  if(!$("picks").hidden)cards.forEach((el,i)=>{
+    const hit=Math.abs(current-points[i])<4
+    el.setAttribute("aria-current",String(hit))
+    if(hit&&!v.paused)annotation(i)
+  })
+}
+function seek(n){
+  segment = false
+  v.pause()
+  if(pendingSwitch)pendingSwitch.play=false
+  n = Math.max(0,Math.min(n,12447))
+  looping(-1)
+  jump(n)
+}
+function toggle(){
+  segment = false
+  if(v.paused) v.play().catch(()=>{})
+  else v.pause()
+}
+function quality(uhd){
+  if(uhd===high) return
+  high=uhd
+  // Hold the actual projected frame while the other decode stream seeks.
+  if(held.hidden&&$("big").hidden&&v.readyState>=2&&!v.seeking){
+    held.getContext("2d").drawImage(v,0,0,held.width,held.height)
+    held.hidden=false
+  }
+  const state={time:pendingSwitch?.time??v.currentTime,play:pendingSwitch?.play??!v.paused}
+  pendingSwitch=state
+  const file=uhd?"WE-08-4K.mp4":compact?"WE-08-preview.mp4":"WE-08-clean.mp4"
+  linkFile()
+  $("error").hidden=true
+  $("hd").classList.toggle("active",!uhd)
+  $("uhd").classList.toggle("active",uhd)
+  $("hd").setAttribute("aria-pressed",String(!uhd))
+  $("uhd").setAttribute("aria-pressed",String(uhd))
+  v.onloadedmetadata=()=>{
+    if(pendingSwitch!==state)return
+    v.currentTime=state.time
+    if(state.play)v.play().catch(()=>{})
+  }
+  v.src=file
+  v.load()
+}
+function tick(t){
+  if(pendingSwitch){
+    if(v.seeking||v.readyState<2||Math.abs(v.currentTime-pendingSwitch.time)>.10&&v.paused)return
+    pendingSwitch=null
+    held.hidden=true
+  }
+  if(segment && t>=162.59){
+    v.pause()
+    segment=false
+    return
+  }
+  if(!v.seeking){
+    const n=Math.floor(t*60+.001)
+    if(loopIndex>=0 && !v.paused && loopIndex+1<cues.length && n>=cues[loopIndex+1].n){
+      jump(cues[loopIndex].n)
+      return
+    }
+    show(n)
+  }
+}
+const etch=[
+  "两道刻线穿过白环的圆心。自此，每次拉远，白环都被留在世界的正中。",
+  "停顿的二十四个分量绕成赤道，正负决定颜色，长短记录数值的大小。",
+  "一对相对的面对应一个旋转频率。四圈刻痕就是前面转过的四对坐标。",
+  "两个三角形贴上球面。从第一步到第二十步，每一行只能读到当下和更早的动作。",
+  "每个三角面对应上下文里的一个位置。三条短刻分别写下三个注意力头的权重。",
+  "两条赤道一度分开，又在相同的位置相遇。它们重演残差支路与主路的相加。",
+  "三个头各有四对旋转坐标。每个五边形按一对坐标对注意力分数的贡献向内收。",
+  "前馈网络的四十八个隐单元立成齿列，起伏取自最后一次更新后的激活。",
+  "六次离开被记成六次留下。六条棱各留下一个记录。镜头退到三倍远，刚才的世界只占一小团。",
+  "三个注意力头分别回看二十个位置。六十个权重沿着大圆重复排列。",
+  "每条棱容纳四个前馈激活。每个面的一红一白随同一次反馈后的两项选择概率改变。",
+  "只剩一小段白弧。数完后点「封闭」看最后一块叶片，再点「无限递归」看第六球面怎样成为下一重的第一球面。"
+]
+const mathText=[
+ "两次停顿共用同一行向量。二十四个分量立成有正负的齿，下一步才给它们位置。",
+ "末尾的 ↘ 在位置 19，较近的停顿在 17。前者发出查询 Q，后者提供键 K。",
+ "用位置乘每对分量的频率，转动 Q 和 K。夹角里留下两次动作的相对距离。",
+ "圆周点与波的起点始终同高。横向铺开相位，圆的半径就是正弦波的振幅。",
+ "同一注意力头把 88.45% 的权重给了 17 号停顿。更早的 10 号也是停顿，只得到 0.20%。",
+ "两个采样点的高度差除以水平距离，给出这段红线的斜率。让两点靠近，就逼近导数。",
+ "接触点已到峰顶附近，斜率只剩约 +0.04。红线几乎平行于倾斜的坐标轴。",
+ "框向深处逐次减半。下面那排只留二十格，进入一个新动作，最早的一格就让位。",
+ "四十八条支路接通，对应前馈层的四十八个隐单元。明暗跟着这一层的计算结果走。",
+ "从外沿向内走，半径按 r = 26 exp(−θ / (4π)) 缩小。每转两圈，半径就除以 e。",
+ "沿街的灯追上切线。外圈空出右下的缺口，穿城的红线缩成字母的横笔。",
+ "把灯连起来，就是 2.71828… 的 e。点「两个 e」看同一处缺口后来怎样封死。"
+]
+const traceText=[
+ "白环先走。第三格的停顿留下了指针，五个动作成为输入。",
+ "模型根据前面的符号，预测下一个动作。",
+ "下三角的每一行都在回看这一刻以前发生的动作。",
+ "白环停了，红点却多走了一步。",
+ "这时白环还可以改变方向。",
+ "指针朝向离开，红色提前拦截。",
+ "一次拦截被记录为一次留下。",
+ "重复的选择已改变下一次预测。",
+ "出口从可选项中剔除。",
+ "最初那排手势也被划掉。白环自己的动作成了禁令的对象。",
+ "错误记忆越积越多，红色曲线上的损失却越来越小。",
+ "同一处停顿，输入轨迹空了，预测还在继续。"
+]
+function annotation(i){
+  const box=$("study")
+  const title=document.createElement("strong")
+  const trace=points===gestures, math=points===maths
+  title.textContent=math?mathKeys[i]:trace?"动作　"+clock(gestures[i]):cast[i]
+  box.replaceChildren(title,document.createTextNode(math?mathText[i]:trace?traceText[i]:etch[i]))
+}
+const arc=$("orbit")
+const turn=$("turn")
+const bearing=$("bearing")
+let scales=false
+const period=14.25232688074844
+function indicate(n){
+  bearing.value=n
+  const s=scales?"×"+Math.pow(period,n/480).toFixed(3):(n*.21).toFixed(1).padStart(4,"0")+"°"
+  $("angle").value=s
+  bearing.setAttribute("aria-valuetext",s)
+}
+function aim(n){
+  turn.pause()
+  turn.currentTime=(n+.1)/60
+  indicate(n)
+}
+function advance(){
+  if(turn.paused){
+    if(!scales&&turn.currentTime>=4.996)turn.currentTime=0
+    turn.play().catch(()=>{})
+  }else turn.pause()
+}
+function examine(mode){
+  v.pause()
+  scales=mode
+  const src=mode?"WE-08-order.mp4":"WE-08-parallax.mp4"
+  if(turn.getAttribute("src")!==src){
+    turn.setAttribute("src",src)
+    turn.load()
+  }
+  turn.loop=mode
+  turn.setAttribute("aria-label",mode?"相切的世界沿同一圆心逐层展开":"滑动转动摄影机，查看巨构背后的白环")
+  bearing.max=mode?479:300
+  bearing.setAttribute("aria-label",mode?"世界的相对尺度":"摄影机偏转")
+  $("front").textContent=mode?"起点":"正面"
+  $("side").textContent=mode?"半程":"侧面"
+  $("orbitTitle").textContent=mode?"同一圆心　/　无限递归":"同一瞬间　/　改变视角"
+  $("arcInfo").textContent=mode?"每八秒退远约 14.2523 倍。第六球面成了下一重的第一球面。":"拖动滑杆，沿弧线绕过遮挡物。白环、红线和叶片都固定在原位。"
+  $("arcPrint").textContent=mode?"片尾静帧 ↗":"正侧对照 ↗"
+  $("arcPrint").href=mode?"WE-08-cosmos.jpg":"WE-08-parallax.jpg"
+  arc.showModal()
+  turn.currentTime=0
+  indicate(0)
+  turn.play().catch(()=>{$("run").textContent="播放"})
+}
+$("pivot").onclick=()=>examine(false)
+$("order").onclick=()=>examine(true)
+$("shut").onclick=()=>arc.close()
+arc.onclose=()=>turn.pause()
+$("run").onclick=turn.onclick=advance
+$("front").onclick=()=>aim(0)
+$("side").onclick=()=>aim(scales?240:300)
+bearing.oninput=()=>aim(+bearing.value)
+let orbitFrame=0
+turn.onplay=()=>{
+  $("run").textContent="暂停"
+  cancelAnimationFrame(orbitFrame)
+  function report(){
+    if(turn.paused||!arc.open)return
+    indicate(Math.min(Number(bearing.max),Math.floor(turn.currentTime*60+.002)))
+    orbitFrame=requestAnimationFrame(report)
+  }
+  report()
+}
+turn.onpause=()=>{$("run").textContent=!scales&&turn.currentTime>=4.996?"再看":"播放"}
+turn.onended=()=>{indicate(+bearing.max);$("run").textContent="再看"}
+
+function drawer(selected){
+  if(booth.active)station(false)
+  const math=selected===maths, strip=selected!==peaks
+  $("eclipse").hidden=strip
+  const opened=points!==selected||$("picks").hidden
+  points=selected
+  document.body.classList.toggle("open",opened)
+  $("picks").hidden=!opened
+  $("picks").classList.toggle("tracing",strip)
+  $("picks").classList.toggle("motif",math)
+  for(const [name,set] of [["tray",peaks],["trace",gestures],["math",maths]])
+    $(name).setAttribute("aria-expanded",String(opened&&points===set))
+  $("heading").textContent=math?"数学显影":strip?"动作回看":"十二次执行"
+  $("again").hidden=strip
+  $("mirror").hidden=!strip
+  $("mirror").textContent=math?"两个 e ↔":"前后对照 ↔"
+  $("usage").textContent=math?"点一格停在这一帧。「两个 e」往返于螺旋城与封口之间。":strip?"点选画面可停到这一帧。「前后对照」切换第 04 和第 12 格。":"点一格停在对应的重音。"
+  if(opened){
+    const near=points.reduce((j,n,i)=>Math.abs(n-current)<Math.abs(points[j]-current)?i:j,0)
+    if(Math.abs(points[near]-current)<35)annotation(near)
+    else {
+      const label=document.createElement("strong")
+      label.textContent=math?"选一帧看光从哪里来":strip?"沿着白环的动作读":"一个圆心，十一层世界"
+      $("study").replaceChildren(label,document.createTextNode(math?"从停顿的二十四个分量出发，走到螺旋城的 e。":strip?"跟踪最初那一次停顿，看看它在后半段怎样重现。":"第一声定下圆心，六个球面和五种正多面体依次合拢。点静帧查看每一层。"))
+    }
+  }
+  if(opened)cards.forEach((tile,i)=>{
+    const x=strip?(10+(i%3)*1034)/(3112-1024):(i%4)/3
+    const y=strip?(10+Math.floor(i/3)*586)/(2354-576):Math.floor(i/4)/2
+    tile.firstElementChild.style.backgroundPosition=x*100+"% "+y*100+"%"
+    tile.lastElementChild.lastElementChild.textContent=clock(points[i])
+    tile.title=math?mathKeys[i]:strip?clock(points[i]):cast[i]
+    tile.setAttribute("aria-label","第 "+(i+1)+" 格　"+tile.title+" "+clock(points[i]))
+  })
+  show(current)
+}
+$("tray").onclick=()=>drawer(peaks)
+$("trace").onclick=()=>drawer(gestures)
+$("math").onclick=()=>drawer(maths)
+$("mirror").onclick=()=>{
+  if(points===maths){
+    if(Math.abs(current-maths[11])<48){
+      seek(seal)
+      const title=document.createElement("strong")
+      title.textContent="缺口合拢　"+clock(seal)
+      $("study").replaceChildren(title,document.createTextNode("红楔填满了 e 的开口。白环还在深处，可以从「十二次执行」绕到它侧面。"))
+    }else{
+      seek(maths[11])
+      annotation(11)
+    }
+    return
+  }
+  const i=Math.abs(current-gestures[3])<55?11:3
+  annotation(i)
+  seek(gestures[i])
+}
+peaks.forEach((n,i)=>{
+  const tile=document.createElement("button")
+  tile.className="stamp"
+  const image=document.createElement("div")
+  image.style.backgroundPosition=(i%4*100/3)+"% "+(Math.floor(i/4)*50)+"%"
+  const row=document.createElement("div")
+  const num=document.createElement("b")
+  num.textContent=two(i+1)
+  const stamp=document.createElement("span")
+  stamp.textContent=clock(n)
+  row.append(num,stamp)
+  tile.append(image,row)
+  tile.onfocus=()=>annotation(i)
+  tile.onmouseenter=()=>{if(matchMedia("(hover:hover)").matches)annotation(i)}
+  tile.onclick=()=>{annotation(i);seek(points[i])}
+  tile.setAttribute("aria-label","第 "+(i+1)+" 次　"+clock(n))
+  $("scans").append(tile)
+  cards.push(tile)
+})
+$("again").onclick=()=>{
+  looping(-1)
+  segment=true
+  v.currentTime=147.52
+  v.play().catch(()=>{segment=false})
+}
+$("hd").onclick=()=>quality(false)
+$("uhd").onclick=()=>quality(true)
+$("play").onclick=toggle
+$("prev").onclick=()=>seek(current-1)
+$("next").onclick=()=>seek(current+1)
+v.onplay=()=>{$("play").textContent="暂停";$("big").hidden=true;reveal()}
+v.onpause=()=>{$("play").textContent="播放";reveal()}
+v.onloadeddata=v.onseeked=()=>tick(v.currentTime)
+v.ontimeupdate=()=>tick(v.currentTime)
+function recover(){
+  // Git includes the portable copy. Higher-resolution files can live beside it.
+  if(high){
+    $("uhd").hidden=true
+    quality(false)
+    return
+  }
+  if(!compact){
+    compact=true
+    $("hd").textContent="720p"
+    high=true
+    quality(false)
+    return
+  }
+  held.hidden=true
+  pendingSwitch=null
+  $("error").hidden=false
+}
+v.onerror=recover
+if(v.error)recover()
+if("requestVideoFrameCallback" in v){
+  function drawn(now,meta){
+    if(!v.paused)tick(meta.mediaTime)
+    v.requestVideoFrameCallback(drawn)
+  }
+  v.requestVideoFrameCallback(drawn)
+}
+document.addEventListener("keydown",e=>{
+  if(arc.open||e.altKey||e.metaKey||e.ctrlKey||e.target===menu||e.target.tagName==="INPUT")return
+  if(e.code==="KeyF"){e.preventDefault();full();return}
+  if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
+    e.preventDefault()
+    seek(current+(e.key==="ArrowRight"?1:-1))
+  }else if(e.code==="Space"&&(!e.target.closest("button")||e.target===$("play"))){
+    e.preventDefault()
+    toggle()
+  }
+})
+placeMarkers()
+linkFile()
+show(0)
+</script>
+</html>

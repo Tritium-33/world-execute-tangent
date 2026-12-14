@@ -1,0 +1,31 @@
+# Local source audio, generated movies and the render sandbox
+/work/
+*.m4a
+*.mp3
+*.wav
+*.flac
+*.mov
+*.mkv
+*.webm
+*.mp4
+*.zip
+*.log
+*.partial
+.env
+.env.*
+*.pem
+*.key
+__pycache__/
+*.py[cod]
+.venv/
+/fonts/
+.cache/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Only the portable edition and its two interactive studies are tracked.
+!/WE-08-preview.mp4
+!/WE-08-parallax.mp4
+!/WE-08-order.mp4

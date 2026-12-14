@@ -1,0 +1,552 @@
+"""Black ground, absent centres. The last word discloses their outer boundary."""
+
+from syntax import *
+from dynamics import level
+
+
+def void(q):
+    q.uniforms.update(night=1.0, alarm=0.0)
+
+
+def trace(q, c, r, roll, phase, li=1.0, cols=225, rows=72, span=11.0, amp=1.0, color=RED):
+    # The field around a round aperture. Points move tangentially at the boundary.
+    # The map z -> z * sqrt(1 + r²/|z|²) has no image inside the hole.
+    if li < 0.001:
+        return
+    v = np.linspace(-1.0, 1.0, rows)[:, None]
+    x = np.linspace(-span, span, cols)[None, :]
+    x = x + (phase * 0.61) % (2.0 * span / (cols - 1))
+    z = np.sin(0.724 * x - phase + v * 1.8)
+    y = v * (0.842 + 0.52 * np.cos(0.54 * x + phase * 0.4)) + amp * (
+        0.47 * z + 0.226 * np.cos(0.37 * x + phase * 0.42)
+    )
+    rad2 = x * x + y * y + 0.00001
+    scale = np.sqrt(1.0 + r * r / rad2)
+    pts = np.stack((x * scale, y * scale, 0.63 * v + 0.19 * z), 2)
+    v1 = np.cos(v * 0.62 * pi)
+    fld = 0.34 + 0.68 * np.sin(5.24 * v + 1.14 * z) ** 2
+    bright = li * np.maximum(0.0, (1.54 * v1 + 0.08) * fld)
+    bright *= np.clip((span - np.abs(x)) / 1.49, 0, 1)
+    c1 = lerp(np.array(color), V([1.0, 0.479, 0.182]), 0.42 * (1.0 - v * v))
+    c2 = np.broadcast_to(c1[:, None, :], (*y.shape, 3)).reshape(-1, 3)
+    q.beads(pts.reshape(-1, 3) @ rz(roll).T + c, c2, 0.063, bright.ravel())
+    for i in range(rows // 10, rows - 2, rows // 7):
+        mask = np.sum(np.diff(pts[i], axis=0) ** 2, axis=1) < 0.33**2
+        line = pts[i] @ rz(roll).T + c
+        wires(q, line[:-1][mask], line[1:][mask], 0.018, 0.015, RED, 0.46 * li)
+
+
+def blocked_signal(q, g, u, fade):
+    """An attempted pause reaches the intake, never the decoder.
+    The pointer has the same return path as the last attempt before the count.
+    The output below is sampled from the model with no new user token.
+    """
+    first = vec(-3.18, 2.111, 0.083)
+    # The three white pauses approach from above. Each is cut off sooner.
+    for j in range(3):
+        age = u - 1.84 * j
+        if age < -0.71:
+            continue
+        pos = first + 3.18 * j * X
+        hit = 0.777 - 0.092 * j
+        lift = 0.114 * bang(age, hit + 0.31, 0.112) + 0.041 * bang(age, hit + 0.49, 0.103)
+        step = s(-0.22, 0.46, age)
+        marker = pos + 0.32 * (1.0 - step) * Y + 0.162 * (1.0 - step) * X
+        gesture = win(age, -0.158, hit + 1.115, 0.296, 0.714)
+        gesture = max(gesture, 0.165 * s(hit, hit + 0.412, age))
+        shut = s(hit - 0.197, hit + 0.158, age)
+        g0 = local(g, marker)
+        if gesture > 0.001:
+            glyph(
+                g0,
+                [0.0, lift, 0.024],
+                3,
+                0.571 + 0.08 * bang(age, 0.45, 0.101),
+                V(W) * gesture * fade,
+                1.0,
+            )
+        else:
+            glyph(g0, [0.0, 0.0, 0.024], 3, 0.57, V(STEEL) * 0.24 * fade, 0.29)
+        if shut > 0.001:
+            # The same oblique exclusion as the one through LEAVE at the earlier fork.
+            d = vec(0.779, 0.156, 0.0)
+            origin0 = vec(0, 0, 0.106)
+            start = origin0 - d
+            stop = origin0 + d * (2 * shut - 1.0)
+            impact = bang(age, hit + 0.075, 0.154)
+            tone = (0.84 * impact + 0.132 + 0.344 * (1.0 - s(0.094, 0.72, age - hit))) * fade
+            g0.bar(start, stop, 0.118 + 0.068 * impact, 0.023, V(RED) * tone, 0.87, 5)
+            if impact > 0.02:
+                g0.beads(stop[None, :], R, 0.083, 1.49 * impact)
+            # A tiny pressure mark follows the rejected motion on the upper side.
+            w = V(RED) * fade * (0.612 * impact + 0.165)
+            g0.bar(start - 0.524 * d - 0.035 * X, start - 0.087 * d, 0.019, 0.012, w, 0.45, 5)
+        g.add(g0)
+    # One returning pointer. It always rebounds from the input boundary.
+    a = win(u, 0.025, 5.64, 0.35, 0.535) * fade
+    if a > 0.004:
+        x, y, click = glide(
+            u,
+            [
+                (0.0, -5.765, 2.91, 0.0),
+                (0.394, -3.483, 2.128, 0.244),
+                (0.536, -3.218, 2.07, 1.0),
+                (0.727, -3.197, 2.061, 0.0),
+                (1.045, -3.517, 2.626, 0.0),
+                (1.493, -2.473, 2.737, 0.0),
+                (2.119, -0.118, 2.151, 0.34),
+                (2.313, 0.029, 2.076, 1.0),
+                (2.53, 0.031, 2.081, 0.0),
+                (2.932, -0.234, 2.58, 0.0),
+                (3.532, 1.913, 2.71, 0.0),
+                (3.938, 3.123, 2.111, 0.49),
+                (4.098, 3.223, 2.061, 1.0),
+                (4.341, 3.227, 2.082, 0.05),
+                (4.647, 3.175, 2.48, 0.0),
+                (4.84, 3.099, 2.365, 0.0),
+                (5.89, 3.004, 2.445, 0.0),
+            ],
+        )
+        q.mouse_at(g.M @ vec(x + 0.165, y - 0.123, 0.174), a, 1.12, click=click)
+
+
+def afterglow(q, u):
+    # There are no white points in these copies. All are generated by the last red point.
+    c = vec(-1.76, -0.34, 0.0)
+    s0 = rz(0.26)
+    q.cam(z=12.78 - 1.16 * s(6.3, 12.5, u), roll=2.0 * sin(0.31 * u))
+    theta = 0.246 + 0.062 * sin(0.41 * u)
+    if u < 8.0:
+        # The pointer hits the mask. The last checkpoint emits the next three direction symbols
+        # without any user input, using its own output as its new prefix.
+        fade = win(u, 0.132, 7.41, 0.68, 1.19)
+        out = AUTO.argmax(-1)[2:5]
+        g = local(q, origin, s0)
+        if fade > 0.001:
+            blocked_signal(q, g, u, fade)
+            lo = vec(-4.36, 1.738, 0.02)
+            label(g, "IN", lo - X * 0.65, 0.211, V(W) * 0.58, font="tech", alpha=fade)
+            label(g, "OUT", vec(-5.097, 0.143, 0.03), 0.225, RED, font="tech", alpha=fade)
+            for j in range(3):
+                x = 3.18 * (j - 1)
+                # Empty input slots, punched directly above the generated direction keys.
+                a = vec(x, 1.757, 0.036)
+                g.box(a, [1.516, 0.022, 0.014], V(STEEL) * fade, 0.52, kind=5)
+                g.box(a + 0.731 * X, [0.024, 0.135, 0.02], V(STEEL) * fade, 0.46, kind=5)
+                g.box(a - 0.731 * X, [0.024, 0.135, 0.02], V(STEEL) * fade, 0.46, kind=5)
+                g.box(
+                    a + [0, 0.125, 0.01], [0.312, 0.047, 0.024], V(W) * fade * 0.23, 0.36, kind=5
+                )
+                d = s(0.501 + j * 1.84, 1.184 + j * 1.84, u)
+                glyph(g, vec(x, 0.17, 0.136), out[j], 0.685 * d, RED, 0.91 * fade * d)
+                if j > 0 and d > 0.01:
+                    arrow(
+                        g,
+                        vec(x - 1.88, 0.17, 0.013),
+                        vec(x - 1.304, 0.17, 0.013),
+                        0.052,
+                        V(RED) * d * fade,
+                    )
+            q.add(g)
+        for j in range(3):
+            v = win(u, 1.84 * j - 0.36 if j else 0.311, 6.16 + 0.71 * j, 0.83, 0.73)
+            if v < 0.001:
+                continue
+            where = s0 @ vec(3.18 * (j - 1), 0.17, 0)
+            r = 1.04 * v
+            rim(q, where, r, 0.012 + 0.023 * v, RED, 0.59, low=u * 0.42, high=u * 0.42 + 5.54 * v)
+            count = 218
+            ang = np.linspace(0.0, T, count, endpoint=False)
+            dd = 1.0 + 0.28 * np.sin(ang * 7.01 + 2.73 * u) + 0.09 * np.sin(ang * 11.0)
+            pts = radial(ang) * (r + 0.12 * dd)[:, None]
+            q.beads(pts + where, R, 0.096, 0.78 * v)
+        # A causal wire: the output of one cell returns to the next cell.
+        v2 = win(u, 3.811, 7.38, 0.719, 1.32)
+        if v2 > 0.001:
+            path0 = np.linspace(0.0, s(3.811, 5.447, u), 96)
+            a = grid(3.18 - 6.36 * path0, -0.854 - 1.334 * np.sin(pi * path0) ** 0.644, -0.02)
+            a = a @ s0.T
+            chain(q, a, 0.017, 0.021, V(RED) * v2, 0.54)
+            lead = s(0.0, 1.0, ((u - 3.811) * 0.517) % 1.0)
+            arrow(q, a[-9], a[-1], 0.045, V(RED) * v2)
+            q.beads(a[[int(95 * lead)]], R, 0.154, 1.192 * v2)
+        driver = s0 @ vec(-6.39 + 12.17 * s(-0.5, 6.11, u), 0.17, 0.22)
+        if u < 1.64:
+            from lock import departure
+
+            pos = vec(*departure(), 0.0) * (12.78 / VIEW)
+            driver = lerp(pos, driver, ramp(0.0, 1.64, u))
+        red(q, driver, lerp(0.101, 0.165, s(0.0, 0.544, u)), outer=u > 1.25)
+        if u >= 4.1:
+            label(
+                q,
+                "EXECUTION",
+                [0.79, -1.79, 0.16],
+                0.594,
+                R,
+                theta,
+                "bold",
+                width=4.47,
+                alpha=win(u, 5.24, 8.03, 0.23, 0.29),
+            )
+        return
+    t = u - 8.0
+    r = 2.07 - 0.77 * s(4.36, 7.84, t)
+    trace(q, c, r, theta, u, win(t, -0.04, 8.23, 0.81, 1.05), cols=306)
+    ang = 0.73 * t - 0.92
+    driver = c + pol(r, ang, 0.19)
+    red(q, driver, 0.167)
+    if t >= 4.2:
+        label(
+            q,
+            "EXECUTION",
+            [3.19, -2.33, 0.28],
+            0.716,
+            R,
+            theta,
+            "narrow",
+            width=4.13,
+            alpha=win(t, 5.45, 8.0, 0.3, 0.21),
+        )
+
+
+def failed_catch(q, u):
+    a = s(0.21, 5.88, u)
+    theta = 0.265 + 0.153 * bang(u, 4.13, 2.76)
+    q.cam(z=13.44 - a * 0.83, roll=0.0)
+    # The expected point of contact is a negative circle, tangent to a stream.
+    y = vec(2.03, 0.43, 0.05)
+    g = local(q, y, theta)
+    r = 0.891 - 0.16 * bang(u, 4.66, 0.83)
+    x = np.linspace(-10.82, 4.61, 177)
+    for j in range(14):
+        yy = -r - j * 0.027 - 0.25 * np.sin((x - u) * 0.73 + j * 0.29) * (1.0 - a)
+        aa = np.clip(((-11.64 + 18.42 * s(0.16, 4.24, u)) - x) * 0.52, 0.0, 1.0)
+        clips = np.stack((x, yy, x * 0.0 - 0.026 * j), 1)
+        g.beads(clips, lerp(V(RED), V(W), 0.3 * exp(-0.35 * j)), 0.083, aa * (1.27 - 0.053 * j))
+    ring_a = np.linspace(0.0, T, 221)
+    pts = radial(ring_a) * (r + 0.037 * np.sin(15 * ring_a - u * 3.0))[:, None]
+    light = (
+        0.52 * (0.73 + 0.37 * np.cos(ring_a * 8.23 - 1.71 * u)) * win(u, 1.23, 7.56, 0.73, 1.92)
+    )
+    g.beads(pts, RED, 0.114, light)
+    driver = vec(-7.91 + 7.91 * s(-0.17, 5.37, u), -r - 0.19, 0.16)
+    red(g, driver, 0.222)
+    if u > 4.26:
+        label(
+            g,
+            "EXECUTION",
+            [-2.04, -1.99, 0.1],
+            0.509,
+            RED,
+            font="narrow",
+            width=3.56,
+            alpha=win(u, 5.28, 8.04, 0.36),
+        )
+    q.add(g)
+
+
+def twine(q, u):
+    # A lemniscate projected in black. Its two lobes close around empty space.
+    t = np.linspace(0.0, T, 452)
+    a = s(0.0, 6.27, u)
+    r = 3.36 + 0.55 * a
+    q.cam(z=13.81 - 0.97 * sin(0.62 * u))
+    g = local(q, vec(0, 0, 0), rz(0.28) @ ry(0.71 * (1.0 - a)))
+    for i in range(29):
+        f = i / 28.0
+        y = 1.48 + 0.53 * sin(f * 2.19 + u * 0.6)
+        phase = u * 1.68 + 5.64 * f
+        x = (r + 0.41 * np.cos(t * 8 + phase)) * np.cos(t)
+        v = (y + 0.31 * np.sin(t * 7 - phase)) * np.sin(2 * t)
+        z = 1.3 * np.sin(t) + f * 0.66
+        p = np.stack((x, v, z), axis=1)
+        l = 0.73 + 0.68 * np.cos(phase + t * 2.6)
+        g.beads(p, RED if i % 9 else W, 0.054, l * (0.34 if i % 9 == 0 else 0.78))
+        if i % 9 == 0:
+            chain(g, p, 0.013, 0.013, RED, 0.32)
+        if i == 9:
+            red(g, p[round(((u / 8.0) % 1) * 451)], 0.213)
+    q.add(g)
+    q.uniforms["fade"] = win(u, -0.17, 8.03, 0.4, 0.59)
+
+
+def hollow(q, b):
+    void(q)
+    if b < 16:
+        afterglow(q, b)
+    elif b < 24:
+        failed_catch(q, b - 16)
+    else:
+        twine(q, b - 24)
+
+
+def inference(q, u):
+    # The training set is unchanged. The reported loss falls precisely because the labels were wrong.
+    from duet import locus, print_curve
+
+    k = s(6.61, 8.79, u)
+    seq = FORECAST[-1, 14:19].argmax(-1)
+    if u >= 14.03:
+        algebra(q, u - 16.0)
+        return
+    q.cam(
+        -1.35 + 1.86 * s(0.4, 11.87, u),
+        0.44 * (1.0 - k),
+        12.51 + 0.49 * k,
+        0.0,
+        0.23 * k,
+        0.0,
+        0.0,
+        41.0,
+    )
+    g = local(q, origin, rz(0.181))
+    if u < 8.79:
+        # Cross entropy on the specific, wrongly supervised, binary decision.
+        loss = -np.log(ODDS[:, 0])
+        x = np.linspace(-4.74, 4.74, 7)
+        y = -1.61 + 5.49 * loss
+        pts = grid(x, y, 0.0)
+        n = 6 * s(-0.316, 6.227, u)
+        j = min(5, int(n))
+        last = lerp(pts[j], pts[j + 1], n - j)
+        p = np.vstack([pts[: j + 1], last])
+        a = win(u, -0.08, 7.874, 0.677, 1.217)
+        if a > 0.002:
+            g.bar([-6.71, -1.606, -0.01], [6.32, -1.606, -0.01], 0.017 * a, 0.013, STEEL, 0.53)
+            chain(g, p, 0.082 * a, 0.061, R, 0.69)
+            g.beads(p, P, 0.161, 1.16 * a)
+            label(
+                g, "LOSS", vec(-5.894, 1.61, 0.041), 0.47, R, font="narrow", width=1.536, alpha=a
+            )
+            label(g, "−log p", vec(-5.89, 1.01, 0.041), 0.307, CREAM, font="mark", alpha=a)
+            for i in range(6):
+                f = s(i - 0.157, i + 0.68, n) * a
+                if f < 0.003:
+                    continue
+                c = vec(x[i + 1], 1.623, 0.026)
+                g.box(c, [1.335 * f, 0.694 * f, 0.125], RED, 0.346)
+                label(g, "STAY", c + 0.074 * Z, 0.371, BLACK, font="narrow", width=0.979, alpha=f)
+                g.bar(c - 0.32 * Y, lerp(c - 0.32 * Y, pts[i + 1], f), 0.012, 0.015, BLOOD, 0.35)
+                stem = vec(x[i + 1], -2.274, 0.023)
+                label(g, "%.3f" % loss[i + 1], stem, 0.269, R, font="tech", alpha=f)
+            # Strands of the old response fall onto the same trajectory.
+            a0 = np.linspace(0.0, n, 217)
+            lap = np.interp(a0, np.arange(7), y)
+            xx = np.interp(a0, np.arange(7), x)
+            i = np.arange(14)[:, None]
+            y0 = lap + 0.328 * np.sin(a0 * 1.18 - i * 0.392 + u) * np.cos(0.39 * i + 0.05 * u) * (
+                1.0 - a0 / 6.0
+            )
+            z0 = -0.66 * i * (1.0 - s(3.1, 7.019, u))
+            g.beads(grid(xx, y0, z0).reshape(-1, 3), R, 0.064, 0.587 * a)
+        pos = lerp(last + Z * 0.143, locus(0.0, True), k) + Y * 0.773 * sin(pi * k)
+        red(g, pos, 0.256)
+    if u > 7.22:
+        # The registration used at the beginning, now with no stop or pointer on the first strip.
+        a = win(u, 7.82, 14.019, 0.855, 0.837)
+        t = glide(
+            u,
+            [
+                (7.2, 0.0),
+                (8.79, 0.0),
+                (10.11, 0.94),
+                (10.76, 1.79),
+                (11.91, 2.4),
+                (12.94, 3.2),
+                (13.95, 4.0),
+            ],
+        )[0]
+        x0 = -5.58
+        label(g, "TRACE", vec(x0, 1.801, 0.17), 0.296, STEEL, font="bold", width=1.756, alpha=a)
+        label(g, "PREDICT", vec(x0, -1.160, 0.17), 0.296, RED, font="bold", width=1.756, alpha=a)
+        for i in range(5):
+            c = vec(-6.224 + 0.371 * i, -1.948, 0.17)
+            glyph(g, c, seq[i], 0.333 * a, RED)
+            g.box(c + 2.966 * Y, [0.211 * a, 0.036, 0.012], STEEL, 0.36)
+        for y0 in [-1.682, 1.279]:
+            g.box([-5.411, y0, 0.131], [1.934 * a, 0.026, 0.037], R if y0 < 0 else CHAR, 0.37)
+        if u >= 8.79:
+            here = locus(t, True)
+            print_curve(g, t, True, 1.0)
+            miss = win(u, 10.73, 12.378, 0.37, 0.429)
+            if miss > 0.001:
+                site = locus(1.79, True)
+                rim(g, site, 0.232, 0.026 * miss, R, 0.31)
+                glyph(g, (site + locus(2.4, True)) * 0.5 + Y * 0.436, 2, 0.529 * miss, R)
+                # This time a probability is generated even though the other strip stays empty.
+                label(
+                    g,
+                    "%.1f%%" % (FORECAST[-1, 16, 2] * 100),
+                    0.5 * (site + locus(2.4, True)) - Y * 0.697,
+                    0.288,
+                    R,
+                    font="tech",
+                    alpha=miss,
+                )
+            red(g, here, 0.252 * (1.0 - s(13.418, 14.08, u)))
+    q.add(g)
+
+
+@lru_cache(8)
+def curve(n):
+    # For (x²+y²-1)³=x²y³, solve y²-|x|^(2/3)y+x²-1=0.
+    lo, hi = 1.0, 1.5
+    for _ in range(51):
+        x = (lo + hi) / 2
+        if x ** (4.0 / 3) + 4 * (1 - x * x) > 0:
+            lo = x
+        else:
+            hi = x
+    t = np.linspace(0.0, T, n)
+    x = lo * np.sin(t)
+    z = np.abs(x) ** (2.0 / 3.0)
+    y = 0.5 * (z + np.sign(np.cos(t)) * np.sqrt(np.maximum(0.0, z * z + 4 * (1 - x * x))))
+    return np.stack((x, y - 0.09, x * 0.0), axis=1)
+
+
+def algebra(q, b):
+    t = b
+    a = s(1.04, 5.04, t)
+    leave = s(7.43, 14.34, t)
+    view = rz(0.061 + 0.09 * leave) @ ry((1 - a) * 1.44 - 0.44 * leave) @ rx(-0.13 * (1 - a))
+    loc = lerp(vec(1.86, 0.0, 0.0), vec(-1.13, 0.08, 0.0), s(7.8, 12.37, t))
+    q.cam(0.51 - a * 0.58, 0.0, 13.0 - 0.88 * a + 1.0 * leave, 0.0, 0.23, 0.0, 0.0, 41.0)
+    g = local(q, loc, view)
+    v = curve(441) * 2.37
+    phase = np.linspace(0.0, T, len(v))
+    if t < 0:
+        from duet import locus
+
+        p0 = (locus(np.linspace(0.0, 4.0, len(v)), True) @ rz(0.181).T - loc) @ view
+        curl = s(-1.97, 0.0, t)
+    for j in range(19):
+        u = (j - 9) / 9.0
+        r0 = v * (1.0 + u * (0.037 + 0.11 * (1.0 - a) + 0.18 * leave))
+        r0[:, 2] += (1.0 - a) * np.sin(phase * 2.0 + u) * 1.52 + u * (0.46 + 1.72 * (1.0 - a))
+        r0[:, 1] += (1.0 - a) * 0.65 * np.sin(phase * 5.0 + 2.41 * u)
+        r0[:, 0] += 0.029 * u * np.cos(12.0 * phase + 2.4 * b)
+        if t < 0:
+            r0 = lerp(p0, r0, curl)
+        at = (0.205 * t) % 1.0
+        distance = np.abs((np.linspace(0.0, 1.0, len(v)) - at + 0.5) % 1.0 - 0.5)
+        g.beads(
+            r0,
+            RED if j != 9 else W,
+            0.046 + 0.022 * abs(u),
+            (0.24 + 0.93 * np.exp(-11.2 * distance))
+            * (1.0 if t >= 0 else (0.017 + 0.983 * curl)),
+        )
+        if j % 6 == 3:
+            chain(g, r0, 0.013, 0.014, RED, 0.57)
+        if j == 9:
+            if t > 4.62:
+                p = r0[round(at * (len(v) - 1))] + vec(0.0, 0.0, 0.21)
+                red(g, p, 0.216)
+    q.add(g)
+    if t < 8.08:
+        p = plane(q)
+        label(
+            p,
+            "(x² + y² − 1)³ = x²y³",
+            [-3.98, -0.34, 0.0],
+            0.398,
+            CREAM,
+            0.247,
+            "mark",
+            width=4.64,
+            alpha=win(t, 2.73, 8.03, 0.77, 0.67),
+        )
+        q.add(p)
+    if t > 7.81:
+        xy = glide(
+            t,
+            [
+                (7.81, 0.46, 1.49, 0.73),
+                (9.07, 1.22, 0.51, 0.73),
+                (10.36, 2.42, 1.73, 0.73),
+                (10.77, 2.57, 1.66, 0.73),
+                (11.04, 2.47, 1.66, 0.73),
+                (11.63, 3.32, 1.91, 0.73),
+                (13.3, 9.67, 2.77, 0.73),
+            ],
+        )
+        q.mouse_at(xy, win(t, 7.81, 13.51, 0.72, 0.46), 0.96, click=bang(t, 10.48))
+    q.uniforms["fade"] = 1 - s(15.38, 16.0, b)
+
+
+def proof(q, b):
+    void(q)
+    if b < 16:
+        inference(q, b)
+    else:
+        algebra(q, b - 16)
+
+
+def coda(q, b):
+    void(q)
+    # The bass repeats the drag. Each generation inherits less position error
+    # and less room to move. The last click is never returned.
+    beat = cyc(b, 8.0) * 8.0
+    z = s(0.0, 22.14, b)
+    q.cam(z=12.14, roll=0.0)
+    if b >= 28.97:
+        from orrery import infinity
+
+        infinity(q, (b - 29.0) * SCALE)
+        return
+
+    # At every pass the third move overshoots the former pause.
+    def gesture(t):
+        return stroke(t, FORESEEN) * [1.19, 0.932, 1.0] + vec(0.0, -0.502, 0.0)
+
+    f = 1.0 - s(18.47, 27.16, b)
+
+    def sample(r):
+        t = 4.0 * (1.0 - abs((r % 8.0) - 4) / 4)
+        here = gesture(t)
+        return f * (1.0 - 0.56 * z) * here + vec(0.0, -0.19, 0.0)
+
+    focus = sample(b)
+    if b < 26.7:
+        x = np.linspace(-2.0, 3.96, 113)
+        points = sample(b - x)
+        power = np.exp(-np.abs(x - 0.72) * 0.93)
+        for j in range(17):
+            d = (j - 8) * 0.096
+            z0 = vec(-d * 0.54, d, -abs(d))
+            wave = points + z0 * f
+            wave[:, 1] += 0.17 * f * np.sin(d * 3.27 + b * 1.84 + x * 2.6)
+            q.beads(
+                wave, R if j % 6 else CREAM, 0.064 * f, power * (0.32 if j % 6 == 0 else 0.86)
+            )
+            if j == 8:
+                chain(q, wave, 0.015 * f, 0.012 * f, R, 0.29)
+        for j in range(3):
+            dt = (b - 2 * j) % 8.0
+            t = dt / 8.0
+            rim(
+                q,
+                focus - Z * 0.31,
+                0.39 + 2.36 * t * f,
+                0.031 * (1 - t) * f,
+                RED,
+                0.48,
+                low=0.23,
+                high=T - 0.23,
+            )
+        # The last signal is made of the same set of points as the first.
+        if b > 12.11:
+            a = win(b, 12.11, 26.33, 3.37, 4.21)
+            t = np.linspace(-0.48, 0.48, 39)
+            x1, y1 = np.meshgrid(t * 19, t * 8)
+            dots = np.stack((x1, y1, np.zeros_like(x1) - 0.4), -1).reshape(-1, 3)
+            dd = np.linalg.norm(dots - focus, axis=1)
+            q.beads(dots, R, 0.063, a * np.exp(-np.abs(dd - ((b * 0.46) % 3.6)) * 0.87) * 0.41)
+    if b < 31.84:
+        red(
+            q,
+            focus,
+            (0.232 + 0.071 * level(416 + b) + 0.027 * knock(b, 2.0)) * (1.0 - s(30.91, 31.79, b)),
+        )
+    q.uniforms["fade"] = s(-0.05, 0.6, b)
