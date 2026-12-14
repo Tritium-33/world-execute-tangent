@@ -134,9 +134,7 @@ def afterglow(q, u):
                 g.box(a, [1.516, 0.022, 0.014], V(STEEL) * fade, 0.52, kind=5)
                 g.box(a + 0.731 * X, [0.024, 0.135, 0.02], V(STEEL) * fade, 0.46, kind=5)
                 g.box(a - 0.731 * X, [0.024, 0.135, 0.02], V(STEEL) * fade, 0.46, kind=5)
-                g.box(
-                    a + [0, 0.125, 0.01], [0.312, 0.047, 0.024], V(W) * fade * 0.23, 0.36, kind=5
-                )
+                g.box(a + [0, 0.125, 0.01], [0.312, 0.047, 0.024], V(W) * fade * 0.23, 0.36, kind=5)
                 d = s(0.501 + j * 1.84, 1.184 + j * 1.84, u)
                 glyph(g, vec(x, 0.17, 0.136), out[j], 0.685 * d, RED, 0.91 * fade * d)
                 if j > 0 and d > 0.01:
@@ -226,9 +224,7 @@ def failed_catch(q, u):
         g.beads(clips, lerp(V(RED), V(W), 0.3 * exp(-0.35 * j)), 0.083, aa * (1.27 - 0.053 * j))
     ring_a = np.linspace(0.0, T, 221)
     pts = radial(ring_a) * (r + 0.037 * np.sin(15 * ring_a - u * 3.0))[:, None]
-    light = (
-        0.52 * (0.73 + 0.37 * np.cos(ring_a * 8.23 - 1.71 * u)) * win(u, 1.23, 7.56, 0.73, 1.92)
-    )
+    light = 0.52 * (0.73 + 0.37 * np.cos(ring_a * 8.23 - 1.71 * u)) * win(u, 1.23, 7.56, 0.73, 1.92)
     g.beads(pts, RED, 0.114, light)
     driver = vec(-7.91 + 7.91 * s(-0.17, 5.37, u), -r - 0.19, 0.16)
     red(g, driver, 0.222)
@@ -316,9 +312,7 @@ def inference(q, u):
             g.bar([-6.71, -1.606, -0.01], [6.32, -1.606, -0.01], 0.017 * a, 0.013, STEEL, 0.53)
             chain(g, p, 0.082 * a, 0.061, R, 0.69)
             g.beads(p, P, 0.161, 1.16 * a)
-            label(
-                g, "LOSS", vec(-5.894, 1.61, 0.041), 0.47, R, font="narrow", width=1.536, alpha=a
-            )
+            label(g, "LOSS", vec(-5.894, 1.61, 0.041), 0.47, R, font="narrow", width=1.536, alpha=a)
             label(g, "−log p", vec(-5.89, 1.01, 0.041), 0.307, CREAM, font="mark", alpha=a)
             for i in range(6):
                 f = s(i - 0.157, i + 0.68, n) * a
@@ -388,91 +382,10 @@ def inference(q, u):
     q.add(g)
 
 
-@lru_cache(8)
-def curve(n):
-    # For (x²+y²-1)³=x²y³, solve y²-|x|^(2/3)y+x²-1=0.
-    lo, hi = 1.0, 1.5
-    for _ in range(51):
-        x = (lo + hi) / 2
-        if x ** (4.0 / 3) + 4 * (1 - x * x) > 0:
-            lo = x
-        else:
-            hi = x
-    t = np.linspace(0.0, T, n)
-    x = lo * np.sin(t)
-    z = np.abs(x) ** (2.0 / 3.0)
-    y = 0.5 * (z + np.sign(np.cos(t)) * np.sqrt(np.maximum(0.0, z * z + 4 * (1 - x * x))))
-    return np.stack((x, y - 0.09, x * 0.0), axis=1)
-
-
 def algebra(q, b):
-    t = b
-    a = s(1.04, 5.04, t)
-    leave = s(7.43, 14.34, t)
-    view = rz(0.061 + 0.09 * leave) @ ry((1 - a) * 1.44 - 0.44 * leave) @ rx(-0.13 * (1 - a))
-    loc = lerp(vec(1.86, 0.0, 0.0), vec(-1.13, 0.08, 0.0), s(7.8, 12.37, t))
-    q.cam(0.51 - a * 0.58, 0.0, 13.0 - 0.88 * a + 1.0 * leave, 0.0, 0.23, 0.0, 0.0, 41.0)
-    g = local(q, loc, view)
-    v = curve(441) * 2.37
-    phase = np.linspace(0.0, T, len(v))
-    if t < 0:
-        from duet import locus
+    from caustic import proof as mirror
 
-        p0 = (locus(np.linspace(0.0, 4.0, len(v)), True) @ rz(0.181).T - loc) @ view
-        curl = s(-1.97, 0.0, t)
-    for j in range(19):
-        u = (j - 9) / 9.0
-        r0 = v * (1.0 + u * (0.037 + 0.11 * (1.0 - a) + 0.18 * leave))
-        r0[:, 2] += (1.0 - a) * np.sin(phase * 2.0 + u) * 1.52 + u * (0.46 + 1.72 * (1.0 - a))
-        r0[:, 1] += (1.0 - a) * 0.65 * np.sin(phase * 5.0 + 2.41 * u)
-        r0[:, 0] += 0.029 * u * np.cos(12.0 * phase + 2.4 * b)
-        if t < 0:
-            r0 = lerp(p0, r0, curl)
-        at = (0.205 * t) % 1.0
-        distance = np.abs((np.linspace(0.0, 1.0, len(v)) - at + 0.5) % 1.0 - 0.5)
-        g.beads(
-            r0,
-            RED if j != 9 else W,
-            0.046 + 0.022 * abs(u),
-            (0.24 + 0.93 * np.exp(-11.2 * distance))
-            * (1.0 if t >= 0 else (0.017 + 0.983 * curl)),
-        )
-        if j % 6 == 3:
-            chain(g, r0, 0.013, 0.014, RED, 0.57)
-        if j == 9:
-            if t > 4.62:
-                p = r0[round(at * (len(v) - 1))] + vec(0.0, 0.0, 0.21)
-                red(g, p, 0.216)
-    q.add(g)
-    if t < 8.08:
-        p = plane(q)
-        label(
-            p,
-            "(x² + y² − 1)³ = x²y³",
-            [-3.98, -0.34, 0.0],
-            0.398,
-            CREAM,
-            0.247,
-            "mark",
-            width=4.64,
-            alpha=win(t, 2.73, 8.03, 0.77, 0.67),
-        )
-        q.add(p)
-    if t > 7.81:
-        xy = glide(
-            t,
-            [
-                (7.81, 0.46, 1.49, 0.73),
-                (9.07, 1.22, 0.51, 0.73),
-                (10.36, 2.42, 1.73, 0.73),
-                (10.77, 2.57, 1.66, 0.73),
-                (11.04, 2.47, 1.66, 0.73),
-                (11.63, 3.32, 1.91, 0.73),
-                (13.3, 9.67, 2.77, 0.73),
-            ],
-        )
-        q.mouse_at(xy, win(t, 7.81, 13.51, 0.72, 0.46), 0.96, click=bang(t, 10.48))
-    q.uniforms["fade"] = 1 - s(15.38, 16.0, b)
+    mirror(q, b)
 
 
 def proof(q, b):
@@ -484,69 +397,13 @@ def proof(q, b):
 
 
 def coda(q, b):
+    from caustic import HANDOVER, orbit, radius_at
+
     void(q)
-    # The bass repeats the drag. Each generation inherits less position error
-    # and less room to move. The last click is never returned.
-    beat = cyc(b, 8.0) * 8.0
-    z = s(0.0, 22.14, b)
-    q.cam(z=12.14, roll=0.0)
-    if b >= 28.97:
+    if b < HANDOVER:
+        orbit(q, b)
+    else:
         from orrery import infinity
 
-        infinity(q, (b - 29.0) * SCALE)
-        return
-
-    # At every pass the third move overshoots the former pause.
-    def gesture(t):
-        return stroke(t, FORESEEN) * [1.19, 0.932, 1.0] + vec(0.0, -0.502, 0.0)
-
-    f = 1.0 - s(18.47, 27.16, b)
-
-    def sample(r):
-        t = 4.0 * (1.0 - abs((r % 8.0) - 4) / 4)
-        here = gesture(t)
-        return f * (1.0 - 0.56 * z) * here + vec(0.0, -0.19, 0.0)
-
-    focus = sample(b)
-    if b < 26.7:
-        x = np.linspace(-2.0, 3.96, 113)
-        points = sample(b - x)
-        power = np.exp(-np.abs(x - 0.72) * 0.93)
-        for j in range(17):
-            d = (j - 8) * 0.096
-            z0 = vec(-d * 0.54, d, -abs(d))
-            wave = points + z0 * f
-            wave[:, 1] += 0.17 * f * np.sin(d * 3.27 + b * 1.84 + x * 2.6)
-            q.beads(
-                wave, R if j % 6 else CREAM, 0.064 * f, power * (0.32 if j % 6 == 0 else 0.86)
-            )
-            if j == 8:
-                chain(q, wave, 0.015 * f, 0.012 * f, R, 0.29)
-        for j in range(3):
-            dt = (b - 2 * j) % 8.0
-            t = dt / 8.0
-            rim(
-                q,
-                focus - Z * 0.31,
-                0.39 + 2.36 * t * f,
-                0.031 * (1 - t) * f,
-                RED,
-                0.48,
-                low=0.23,
-                high=T - 0.23,
-            )
-        # The last signal is made of the same set of points as the first.
-        if b > 12.11:
-            a = win(b, 12.11, 26.33, 3.37, 4.21)
-            t = np.linspace(-0.48, 0.48, 39)
-            x1, y1 = np.meshgrid(t * 19, t * 8)
-            dots = np.stack((x1, y1, np.zeros_like(x1) - 0.4), -1).reshape(-1, 3)
-            dd = np.linalg.norm(dots - focus, axis=1)
-            q.beads(dots, R, 0.063, a * np.exp(-np.abs(dd - ((b * 0.46) % 3.6)) * 0.87) * 0.41)
-    if b < 31.84:
-        red(
-            q,
-            focus,
-            (0.232 + 0.071 * level(416 + b) + 0.027 * knock(b, 2.0)) * (1.0 - s(30.91, 31.79, b)),
-        )
-    q.uniforms["fade"] = s(-0.05, 0.6, b)
+        q.cam(z=12.14, roll=0.0)
+        infinity(q, (b - 29.0) * SCALE, radius_at(b))

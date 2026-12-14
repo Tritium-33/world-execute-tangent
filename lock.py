@@ -156,9 +156,7 @@ def tramway(q, b):
             g.beads(pts, P, 0.388, 1.18 * on)
             a = grid(xm - j0 * 0.32, y - side * 0.128, z)
             take = power > 0.03
-            draw_pins(
-                g, a[take], 0.49, 0.043, 0.163, V(RED) * (0.86 * power[take, None]), 0.64, 11
-            )
+            draw_pins(g, a[take], 0.49, 0.043, 0.163, V(RED) * (0.86 * power[take, None]), 0.64, 11)
         if side == -1:
             pts = grid(x + 1.668, y + 0.115, z[::3])
             g.beads(pts, R, 0.055, 0.139)
@@ -175,6 +173,10 @@ def machine(q, b):
     tramway(q, b)
     voice(q, b, 1.0, 0.85, 0.041, 0.23 + 0.36 * s(3.0, 19.0, b))
     suspended(q, b)
+    if b >= 16.0:
+        from imprint import press
+
+        press(q, b + 288.0)
     q.uniforms.update(
         veil=0.84 * s(0.0, 3.0, b),
         night=0.72 + 0.264 * s(18.1, 30.0, b),
@@ -257,9 +259,7 @@ def suspended(q, b):
             p = grid(0.216 + ext / 2, y, 0.141)
             li = 0.1 + 0.64 * np.exp(-np.abs(a0 - ((b * 3.45 - 2.3 * j) % 31)))
             col = (
-                lerp(V(RED), V(W), np.where(a0[:, None] % 8 == 0, 0.86, 0))
-                * li[:, None]
-                * strength
+                lerp(V(RED), V(W), np.where(a0[:, None] % 8 == 0, 0.86, 0)) * li[:, None] * strength
             )
             draw_pins(g, p, ext, 0.063, 0.076, col, 0.75, 11)
             strand = vec(-0.111, 1.22 + 0.775 * l, 0.0)

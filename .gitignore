@@ -25,7 +25,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Only the portable edition and its two interactive studies are tracked.
-!/WE-08-preview.mp4
+# Allow the two silent studies. Keep full-length prints out of the public repository.
+/WE-11-SHA256SUMS.txt
+/WE-10-SHA256SUMS.txt
+/WE-09-SHA256SUMS.txt
 !/WE-08-parallax.mp4
 !/WE-08-order.mp4

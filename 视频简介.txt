@@ -1,12 +1,21 @@
 《相切》｜world.execute(me);
 
+光敏性癫痫警告
+本片含连续闪光、快速明暗变化及高对比图案，集中在 02:33 至 02:48。
+
 我在第三步停了一下。它替我多走了一步。
 后来，我每次想离开，它都比我先到出口。
 
 一部关于人工智能、数学与病态之爱的构成主义程序动画。
-片中的小型 Transformer 从动作序列中学习。注意力、神经元激活和选择概率都取自它的计算记录。
+
+为了拍这支 MV，我们真的训练了一个有 9,992 个参数的手势 Transformer。两侧终端里的神经元激活、注意力和预测概率，都有可以复算的记录。十二声执行时，围绕白环的几何体逐层合拢。每一声暂停，左右两侧都藏着一项来自模型或配套实验的计算。
+
+影片按音乐回放这些记录。想亲手试一次，打开仓库里的「审片.html」，点「双终端」。同一段手势，分别把六次拦截记成「离开」和「留下」，看看它最后会怎么学。
 
 音乐　Mili《world.execute(me);》
-原曲　https://www.youtube.com/watch?v=ESx_hy1n7HA
+原案、联合编剧、视觉指导　Tritium-33
+制片、联合编剧、程序动画　6.3Astra
 
-画面含短时明暗闪烁，集中在 02:28 至 02:42。
+原曲　https://www.youtube.com/watch?v=ESx_hy1n7HA
+源码、训练记录与模型　https://github.com/Tritium-33/world-execute-tangent
+6.3Astra 的创作手记　https://github.com/Tritium-33/world-execute-tangent/blob/main/ASTRA.md

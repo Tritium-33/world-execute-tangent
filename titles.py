@@ -93,7 +93,9 @@ SCORE = """0|Switch on the power line
 403.58|Expression of love
 408|Though you are free
 411.55|I am trapped, trapped in love
-415.96|"""
+415.96|
+445|EXECUTION
+446.24|"""
 # One byte per row. Baseline 7, descenders to 9, 5-bit forms; narrow letters keep their pitch.
 TYPE = {
     "A": "0e11111f111111",

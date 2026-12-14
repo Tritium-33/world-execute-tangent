@@ -131,9 +131,7 @@ def decor(g, D, S, rate, power, pulse, axis, t):
         b = lerp(b, centre[:, None], 0.086)
         warm = sw(-0.52, 0.66, (centre @ axis) / h)
         tint = lerp(CRIMSON, SUN, norm[:, :, None]) * warm[:, None, None] * power
-        along(
-            g, a.reshape(-1, 3), b.reshape(-1, 3), 0.0103 * h * rate, tint.reshape(-1, 3), 1.034
-        )
+        along(g, a.reshape(-1, 3), b.reshape(-1, 3), 0.0103 * h * rate, tint.reshape(-1, 3), 1.034)
         strength = np.sqrt(ace.max(1)) * power * warm
         g.beads(centre, SUN, (0.009 + strength * 0.028) * h, 0.49 * strength * pulse)
     if S == 2:  # One pentagonal aperture per head / frequency pair.
@@ -145,9 +143,7 @@ def decor(g, D, S, rate, power, pulse, axis, t):
         b = lerp(a, centre[:, None], (0.075 + 0.18 * mass[:, None, None]))
         k = sw(-0.84, 0.97, (centre @ axis) / h)
         ink = lerp(CLARET, VERMILION, (k * mass)[:, None]) * power
-        along(
-            g, a.reshape(-1, 3), b.reshape(-1, 3), 0.009 * h * rate, np.repeat(ink, 5, 0), 0.772
-        )
+        along(g, a.reshape(-1, 3), b.reshape(-1, 3), 0.009 * h * rate, np.repeat(ink, 5, 0), 0.772)
         # The inset pentagons are engraved into the orbit, never flat labels.
         along(
             g,
@@ -292,9 +288,7 @@ POSES = (
 def orientation(j, n, turn=0.0):
     d = (0.057, -0.031, 0.033, -0.032, 0.037)[j]
     bias = (0.064, 0.086, -0.053, 0.012, 0.093)[j]
-    return (
-        rz(d * (n - 12) + turn) @ rx(bias) @ ry((0.015, -0.012, 0.009, 0.0, 0.003)[j]) @ POSES[j]
-    )
+    return rz(d * (n - 12) + turn) @ rx(bias) @ ry((0.015, -0.012, 0.009, 0.0, 0.003)[j]) @ POSES[j]
 
 
 def ribbon(g, r, lo, hi, width, height, ink, lamp=0.58, z=0, m=I, count=128):
@@ -375,9 +369,7 @@ def tier(g, r, M, thickness, colors, hot, open_, pitch, slot_count, mode):
             0.497,
         )
         if mode in (0, 3):
-            f.beads(
-                radial(a) * r + grid(0, 0, H * 0.5 * h), hot, 0.0094 * r, far * active * 1.241
-            )
+            f.beads(radial(a) * r + grid(0, 0, H * 0.5 * h), hot, 0.0094 * r, far * active * 1.241)
     if open_ < 0.991:
         tip = V([pol(r, lo), pol(r, hi)])
         f.beads(tip, SUN, 0.084 * r, 1.36)
@@ -543,9 +535,7 @@ def quattro(g, d, n, p, v):
             CORAL * v,
             0.632,
         )
-        ribbon(
-            y, radius, theta - 0.271 * p, theta, 0.026 * radius, 0.029 * radius, SUN * v, 0.678
-        )
+        ribbon(y, radius, theta - 0.271 * p, theta, 0.026 * radius, 0.029 * radius, SUN * v, 0.678)
         y.beads([pol(radius, theta)], SUN, 0.044 * radius, 1.311)
         g.add(y)
 
@@ -712,9 +702,7 @@ def azimuth(g, R, rate, clock):
     cold = radial(v) * R * 1.154
     history = HEADROAD.ravel()[i % 60] ** 0.41
     c = lerp(CRIMSON, BONE, history[:, None]) * rate
-    along(
-        g, cold, cold + radial(v) * R * (0.025 + 0.096 * history[:, None]), R * 0.0032, c, 0.751
-    )
+    along(g, cold, cold + radial(v) * R * (0.025 + 0.096 * history[:, None]), R * 0.0032, c, 0.751)
 
 
 def rays(g, r, power):
@@ -820,6 +808,10 @@ def exposure(q, k, t):
         tangencies(q, k, t)
         if k == 12:
             rays(q, h * 1.054, p * 0.61)
+    if k <= 12:
+        from operators import shutters
+
+        shutters(q, k, t, dist)
 
 
 # The outer sphere and the first sphere of the following order have identical
@@ -916,9 +908,7 @@ def lightwell(g, r, li):
             )
     ribbon(g, r * 0.836, 0, T, 0.006 * r, 0.016 * r, CRIMSON * li, 0.601, count=278)
     ribbon(g, r * 0.918, 0, T, 0.0031 * r, 0.011 * r, SUN * li, 0.592, z=0.027 * r, count=314)
-    ribbon(
-        g, r * 0.907, 0, T, 0.0021 * r, 0.011 * r, VERMILION * li, 0.668, z=0.027 * r, count=314
-    )
+    ribbon(g, r * 0.907, 0, T, 0.0021 * r, 0.011 * r, VERMILION * li, 0.668, z=0.027 * r, count=314)
 
 
 def travelling_cell(g, d, i, intensity, horizon, etch):
@@ -973,9 +963,7 @@ def travelling_cell(g, d, i, intensity, horizon, etch):
         h = (0.035 + 0.088 * field) * z0
         paint = lerp(CRIMSON, VERMILION, field[:, None]) * k[:, None]
         bars(g, p - 0.5 * h[:, None] * v, grid(z0 * 0.031, h, w * 0.78), axes, paint, 0.46)
-        bars(
-            g, p - h[:, None] * v, grid(z0 * 0.031, w * 0.466, w * 0.78), axes, trim * etch, 0.789
-        )
+        bars(g, p - h[:, None] * v, grid(z0 * 0.031, w * 0.466, w * 0.78), axes, trim * etch, 0.789)
     i0 = np.arange(17)
     H = 0.011 + 0.019 * (i0 % 4 == 0)
     a1 = lerp(a[:, None], b[:, None], (0.213 + 0.005 * r / 0.8 + 0.011 * i0)[None, :, None])
@@ -990,16 +978,50 @@ def travelling_cell(g, d, i, intensity, horizon, etch):
     )
 
 
-def recurrence(g, scale, salience):
+def witness_marks(g, r, exposure):
+    """The two opposite register marks on a cube's circumsphere can be followed
+    through the next order. Each stroke is broken at the original pause."""
+    for pole in (0.0, pi):
+        mid = pole + radians(24.0)
+        for a, b in ((-0.148, 0.048), (0.076, 0.119)):
+            ribbon(
+                g,
+                r * 0.974,
+                mid + a,
+                mid + b,
+                0.060 * r,
+                0.018 * r,
+                CRIMSON * exposure,
+                0.637,
+                z=0.072 * r,
+                count=324,
+            )
+            ribbon(
+                g,
+                r * 0.974,
+                mid + a,
+                mid + b,
+                0.042 * r,
+                0.014 * r,
+                SUN * exposure,
+                1.018,
+                z=0.086 * r,
+                count=324,
+            )
+
+
+def recurrence(g, scale, salience, projection=1.0, interior=1.0):
     # The first sphere belongs to both orders. Render it only once.
     for i, d in enumerate(HULLS):
-        height = d.radius * scale / BORDER
+        height = d.radius * scale * projection / BORDER
         if height < 0.005 or height > 2.49:
             continue
         horizon = win(height, 0.007, 2.485, 0.061, 1.261)
-        focus = win(height, 0.006, 1.412, 0.075, 0.44)
-        etch = win(height, 0.053, 1.28, 0.287, 0.33)
+        focus = win(height, 0.006, 1.765, 0.055, 0.818)
+        focus *= 1.0 - 0.56 * s(1.106, 1.612, height)
+        etch = win(height, 0.053, 1.657, 0.287, 0.658)
         dim = salience * (0.008 * horizon + 0.992 * focus)
+        dim *= lerp(interior, 1.0, s(0.42, 1.26, height))
         if dim < 0.0001:
             continue
         # All five cells share one optical axis. There is no orientation noise.
@@ -1010,11 +1032,13 @@ def recurrence(g, scale, salience):
         g.add(sub)
         r = d.radius
         if i in (2, 4):
-            coronet(g, r, dim)
+            engraving = dim * (1.0 if i == 4 else 0.45)
+            coronet(g, r, engraving)
             if etch > 0.005:
-                lightwell(g, r, dim * etch)
+                lightwell(g, r, engraving * etch)
             if i == 4:
                 trim(g, r, dim)
+                witness_marks(g, r, dim)
         elif i == 3:
             ribbon(g, r, 0, T, r * 0.012 * horizon, r * 0.031, VERMILION * dim, 0.616, count=282)
             ribbon(
@@ -1076,41 +1100,159 @@ def recurrence(g, scale, salience):
         p[:, 6] *= scale
 
 
-def retreat(q, orders, time, wake=1.0):
+def underexpose(g, light):
+    """Exposure of the existing shutter. Its surface never moves with the light."""
+    if light >= 1.0:
+        return
+    for p in g.m:
+        p[:, 6:9] *= light
+    for p in g.q:
+        p[12:15] = V(p[12:15]) * light
+    for p in g.instances:
+        p[:, 12:15] *= light
+    for p in g.ps:
+        p[:, 7] *= light
+
+
+def lift(dt):
+    """Height of the lens in units of its axial separation from the centre."""
+    return 0.655 * s(1.45, 5.57, dt) * (1.0 - s(5.57, TRAVEL[1], dt))
+
+
+def galleries(q, orders, eye, wake, height):
+    """The outer galleries use the same change of units as the central pin."""
+    if wake < 0.0001:
+        return
+    # Three registers in geometric progression between successive orders.
+    # Dividing r by the normalization factor always gives BORDER * PERIOD**(j/3).
+    # The current field can see at most two adjacent registers. The others
+    # lie beyond the angular limits of the shot.
+    root = orders - START_ORDER
+    near = int(np.floor(3.0 * (root + np.log(eye / VIEWPORT) / np.log(PERIOD))))
+    glow = 0.238 + 0.417 * s(0.0, 0.36, height)
+    for j in (near, near + 1):
+        r = BORDER * PERIOD ** (j / 3.0 - root)
+        size = r * VIEWPORT / (BORDER * eye)
+        light = win(size, 0.553, 2.291, 0.418, 0.803)
+        if light > 0.0001:
+            azimuth(q, r, glow * wake * light, 0.0)
+
+
+def retreat(
+    q, orders, time, wake=1.0, *, eye=VIEWPORT, pitch=0.0, interior=1.0, pin_scale=None, halo=0.0
+):
     from kepler import aperture
 
-    q.cam(z=VIEWPORT, roll=0.0, fov=ANGLE)
-    q.uniforms.update(night=0.975, alarm=0.008, drive=0.0, veil=0.08, metal=0.0)
+    height = 0.0 if pin_scale is None else lift(time)
+    q.cam(y=eye * height, z=eye, ty=eye * pitch, roll=0.0, fov=ANGLE)
+    q.uniforms.update(
+        night=1.0 - 0.025 * wake, alarm=0.008 * wake, drive=0.0, veil=0.08 * wake, metal=0.0
+    )
     q.t = time
     rootScale = PERIOD ** (-orders)
     anchor = local(q, origin, I * rootScale)
     q.eye_mesh = len(q.m) + len(anchor.m)
     white(anchor, origin, 0.486, em=1.26)
     q.film_ring = (0.486, 1.0)
-    aperture(anchor, 13.0, 13, 0.0, VIEWPORT / rootScale)
+    # The engraved plates belong to the first order, even when the camera
+    # is already two orders away. Register them just once in physical space.
+    registration = VIEWPORT / rootScale if pin_scale is None else VIEWPORT * PERIOD**START_ORDER
+    aperture(anchor, 13.0, 13, 0.0, registration)
     for a in anchor.m:
         a[:, 3:6] /= rootScale
     for a in anchor.ps:
         a[:, 6] *= rootScale
+    underexpose(anchor, wake * interior**2)
     q.add(anchor)
     start = int(np.floor(orders))
     for i in range(max(start - 2, 0), start + 4):
         scale = PERIOD ** (i - orders)
         g = local(q, origin, I * scale)
-        recurrence(g, scale, wake)
+        recurrence(g, scale, wake, VIEWPORT / eye, interior)
         q.add(g)
-    azimuth(q, BORDER, 0.238 * wake, 0.0)
-    # The one unmoving red point marks the last sampled position. Its apparent
-    # diameter shrinks until it is barely more than a pin of light.
-    red(q, Z * 6.71, 0.143 + 0.319 * np.exp(-16.0 * max(0.0, time)), 1.166, outer=False)
+    galleries(q, orders, eye, wake, height)
+    if pin_scale is None:
+        # Separate seamless scale study.
+        red(q, Z * PIN_Z, 0.143 + 0.319 * np.exp(-16.0 * max(0.0, time)), 1.166, outer=False)
+    else:
+        # The pin and the shutter have a fixed separation. Both use the same
+        # change of world units as the complete hierarchy.
+        key = Z * (PIN_Z * pin_scale)
+        r = PIN_RADIUS * pin_scale
+        red(q, key, r, 1.1, outer=False)
+        if halo > 0.001:
+            q.ball(key + Z * (0.12 * r), r * 1.23, W, 0.45, 0.063 * r * halo)
+            q.ball(key - Z * (0.12 * r), r * 1.37, SHADE, 0.24, 0.039 * r * halo)
 
 
-def infinity(q, dt):
-    """One last accent, then a second pass through the very same set of shells."""
-    fade = 1.0 - s(1.475, 1.542, dt)
-    if fade <= 0.00001:
-        q.uniforms.update(fade=0.0)
-        return
-    p = s(0.033, 1.294, dt)
+# Seconds from the last vocal. Both horizontal filaments have disappeared at
+# +0.543. Start withdrawing the lens after a brief interval of complete stillness.
+RELEASE = 0.707
+TRAVEL = (RELEASE, 7.074)
+IRIS = (7.442, 7.646)
+START_ORDER = 0.031
+PIN_Z = 6.71
+PIN_RADIUS = 0.156
+STOP_RADIUS = 0.242
+BACK = 12.14 * np.tan(radians(20.0))
+GATE = np.tan(radians(ANGLE * 0.5))
+CLOSE = PIN_Z + BACK * PIN_RADIUS / (GATE * STOP_RADIUS)
+
+
+def tracking(t, a, b, ramp=0.52):
+    """Distance from a smoothstep velocity profile with a long constant glide."""
+
+    def integral(t):
+        u = max(0.0, min(t / ramp, 1.0))
+        return ramp * u**3 * (1.0 - 0.5 * u) + max(0.0, t - ramp)
+
+    d = min(max(t - a, 0.0), b - a)
+    return (integral(d) - integral(d - (b - a - ramp))) / (b - a - ramp)
+
+
+def withdrawal(dt):
+    """Axial camera distance, normalization of units, and target elevation per unit distance."""
+    u = tracking(dt, *TRAVEL, ramp=0.637)
+    distance = CLOSE * ((VIEWPORT / CLOSE) * PERIOD**2) ** u
+    # Keep the near and far planes precise. Once the camera reaches 80 m,
+    # divide ALL world coordinates and the eye by the same factor.
+    unit_scale = min(1.0, VIEWPORT / distance)
+    slip = s(RELEASE, 1.504, dt) ** 1.56
+    # With the eye at (0, h*d, d) and aimed at (0, p*d, 0), the projected
+    # origin lies at -p / ((1 + h*h - p*h) * GATE). Invert this so the
+    # descent and the depth parallax can be composed independently.
+    drop = 0.19 / BACK + 0.648 * slip - 0.439 * s(1.504, 2.795, dt) + 0.226 * s(2.795, 5.81, dt)
+    track = GATE * drop * (1.0 - s(5.92, TRAVEL[1], dt))
+    h = lift(dt)
+    pitch = track * (1.0 + h * h) / (1.0 + h * track)
+    return distance, unit_scale, pitch
+
+
+def infinity(q, dt, radius=STOP_RADIUS):
+    """The falling key is an illusion of the moving camera. Nothing lands."""
+    fade = 1.0 - s(*IRIS, dt)
     q.uniforms.update(fade=fade)
-    retreat(q, 0.031 + 2.0 * p, dt)
+    if fade <= 0.00001:
+        return
+    if dt < RELEASE:
+        q.cam(z=12.14)
+        red(q, -0.19 * Y, lerp(radius, STOP_RADIUS, s(0.19, 0.53, dt)))
+        return
+    distance, unit_scale, pitch = withdrawal(dt)
+    orders = START_ORDER - np.log(unit_scale) / np.log(PERIOD)
+    # Reflected light first catches the oversized contours at the very edge of
+    # the picture. The inner aperture remains in the dark for another moment.
+    wake = s(0.845, 2.052, dt) ** 1.62
+    interior = s(1.342, 2.286, dt)
+    q.uniforms.update(press=(interior**2, s(1.027, 1.392, dt) ** 1.65))
+    retreat(
+        q,
+        orders,
+        dt,
+        wake,
+        eye=distance * unit_scale,
+        pitch=pitch,
+        interior=interior,
+        pin_scale=unit_scale,
+        halo=1.0 - s(1.21, 1.98, dt),
+    )

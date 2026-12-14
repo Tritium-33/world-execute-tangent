@@ -12,7 +12,7 @@ import imageio_ffmpeg
 ROOT = Path(__file__).resolve().parent
 WORK = ROOT / "work"
 FF = [imageio_ffmpeg.get_ffmpeg_exe(), "-hide_banner", "-nostdin", "-loglevel", "error", "-y"]
-from score import DURATION as LENGTH, FPS
+from score import DURATION as LENGTH, FPS, MUSIC_END, FRAME_COUNT, MUSIC_FRAMES
 
 
 def double_sample(b):
@@ -58,7 +58,7 @@ def double_sample(b):
             (391.0, 394.0),
             (397.0, 409.0),
             (416.0, 425.0),
-            (444.64, 448.25),
+            (444.64, 460.45),
         )
     )
 
@@ -71,6 +71,7 @@ def render_picture(
     if width % 64:
         raise ValueError("width must be a multiple of 64")
     height = width * 9 // 16
+    gentle = os.getenv("WE_GENTLE") == "1"
     scene = Movie(width, samples)
     print(f'{width} x {height}  {fps} fps   {scene.r.ctx.info["GL_RENDERER"]}', flush=True)
     scene.r.planar = True
@@ -97,7 +98,7 @@ def render_picture(
         "-crf",
         str(crf),
         "-threads",
-        "8",
+        "4" if gentle else "8",
         "-g",
         str(2 * fps),
         "-x264-params",
@@ -126,17 +127,19 @@ def render_picture(
                         or 62.21 < b < 66.4
                         or 88.92 < b < 94.47
                         or 294.04 < b < 307.8
-                        or 445.21 < b < 447.62
+                        or 446.55 < b < 450.13
                     )
                     else 2
                 )
-            phase = 0.626 if 445.21 < b < 447.62 else 0.367 if samples > 2 else 0.226
+            phase = 0.626 if 446.55 < b < 450.13 else 0.367 if samples > 2 else 0.226
             for k in range(samples):
                 scene.r.subframe = (k, samples)
                 t = b + phase * ((k + 0.5) / samples - 0.5) / (fps * SCALE)
                 frame = scene.render(t)
             count += samples
             out.stdin.write(frame)
+            if gentle:
+                time.sleep(0.02)
             if i == 0 or i == n - 1 or (i + 1) % (fps * 4) == 0:
                 print(
                     f"{i+1:5}/{n}   beat {b:7.2f}   {count:6} samples   {time.monotonic()-a:7.2f} s",
@@ -147,44 +150,147 @@ def render_picture(
             raise RuntimeError("H264 encoder failed")
 
 
-def mux(path, dst, track, offset=0.0, dur=LENGTH):
-    if not track:
-        shutil.copyfile(path, dst)
-        return
-    # Input seek uses the same frame origin as the choreography.
-    if track.suffix.lower() == ".m4a" and offset == 0 and dur > LENGTH - 0.02:
-        sp.run(
+def frame_aligned_music(track, out):
+    """Rewrap LC stereo at 48 kHz without transcoding a single music packet."""
+
+    def packets(raw):
+        i = 0
+        while i + 7 <= len(raw):
+            header = raw[i : i + 7]
+            n = ((header[3] & 3) << 11) | (header[4] << 3) | (header[5] >> 5)
+            # AAC-LC, frequency index 3 and channel configuration 2.
+            if (
+                header[0] != 255
+                or header[2] != 0x4C
+                or (header[3] >> 6) != 2
+                or n < 7
+                or i + n > len(raw)
+            ):
+                return
+            yield raw[i : i + n]
+            i += n
+
+    sample_rate = 48000
+    block = 1024
+    if track.suffix.lower() != ".m4a":
+        return False
+    try:
+        data = sp.check_output(
             FF
             + [
                 "-i",
-                str(path),
-                "-i",
                 str(track),
                 "-map",
-                "0:v:0",
-                "-map",
-                "1:a:0",
-                "-c",
+                "0:a:0",
+                "-c:a",
                 "copy",
                 "-t",
-                str(dur),
-                "-movflags",
-                "+faststart",
-                str(dst),
+                str(MUSIC_END),
+                "-f",
+                "adts",
+                "-",
             ],
-            check=True,
+            stderr=sp.PIPE,
         )
+    except sp.CalledProcessError:
+        return False
+    music = list(packets(data))
+    # These prints include one encoder priming packet. For other input
+    # formats or a different encoder delay, trim and pad in PCM instead.
+    n = MUSIC_FRAMES * sample_rate // (FPS * block)
+    if len(music) != n + 1 or sum(map(len, music)) != len(data):
+        return False
+    tail = (FRAME_COUNT - MUSIC_FRAMES) * sample_rate // (FPS * block)
+    blank = list(
+        packets(
+            sp.check_output(
+                FF
+                + [
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "anullsrc=r=48000:cl=stereo",
+                    "-frames:a",
+                    "3",
+                    "-c:a",
+                    "aac",
+                    "-f",
+                    "adts",
+                    "-",
+                ]
+            )
+        )
+    )
+    # Use a steady-state silent packet, not the encoder's priming packet.
+    sp.run(
+        FF
+        + [
+            "-itsoffset",
+            str(-block / sample_rate),
+            "-f",
+            "aac",
+            "-i",
+            "pipe:0",
+            "-bsf:a",
+            "aac_adtstoasc",
+            "-c:a",
+            "copy",
+            "-movflags",
+            "+faststart",
+            str(out),
+        ],
+        input=data + blank[-1] * tail,
+        check=True,
+    )
+    return True
+
+
+def mux(path, dst, track, offset=0.0, dur=LENGTH, *, start=None):
+    if not track:
+        shutil.copyfile(path, dst)
         return
-    filters = f"atrim=duration={dur},asetpts=PTS-STARTPTS"
+    start = offset if start is None else start
+    if offset == start == 0 and abs(dur - LENGTH) < 1e-6:
+        score = WORK / (dst.stem + "-score.m4a")
+        if frame_aligned_music(track, score):
+            sp.run(
+                FF
+                + [
+                    "-i",
+                    str(path),
+                    "-i",
+                    str(score),
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "1:a:0",
+                    "-c",
+                    "copy",
+                    "-movflags",
+                    "+faststart",
+                    str(dst),
+                ],
+                check=True,
+            )
+            return
+    # Work entirely on the film clock, even for a fragment in the silent coda.
+    n = round(max(0.0, min(dur, MUSIC_END - start)) * 48000)
+    total = round(dur * 48000)
+    src = (
+        ["-ss", str(offset), "-i", str(track)]
+        if n
+        else ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
+    )
+    filters = (
+        f"aresample=48000,atrim=end_sample={max(n, 1)},asetpts=PTS-STARTPTS,"
+        f"apad=whole_len={total},atrim=end_sample={total}"
+    )
     sp.run(
         FF
         + [
             "-i",
             str(path),
-            "-ss",
-            str(offset),
-            "-i",
-            str(track),
+            *src,
             "-map",
             "0:v:0",
             "-map",
@@ -218,7 +324,7 @@ def run():
     parser.add_argument("--msaa", type=int, default=4)
     parser.add_argument("--from-sec", type=float, default=0.0)
     parser.add_argument("--to-sec", type=float, default=LENGTH)
-    parser.add_argument("--file", type=Path, default=ROOT / "WE-08-clean.mp4")
+    parser.add_argument("--file", type=Path, default=WORK / "study.mp4")
     parser.add_argument("--crf", type=int, default=15)
     parser.add_argument("--draft", action="store_true")
     parser.add_argument("--single", action="store_true")
@@ -251,6 +357,7 @@ def run():
         a.audio,
         a.offset + round(a.from_sec * a.fps) / a.fps,
         round(a.to_sec * a.fps) / a.fps - round(a.from_sec * a.fps) / a.fps,
+        start=round(a.from_sec * a.fps) / a.fps,
     )
     print("Done", dst.name, flush=True)
 

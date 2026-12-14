@@ -25,6 +25,57 @@ FF = [
 TITLE_FRAME = 1009
 
 
+def uhd(src, folder):
+    """Engrave the same bitmap alphabet at exactly two times the HD pixel pitch."""
+    out = (folder / "WE-08-4K.mp4").resolve()
+    if out == src.resolve():
+        raise ValueError("The captioned print needs a separate clean source")
+    tmp = out.with_suffix(".partial.mp4")
+    print("UHD / English optical captions", flush=True)
+    run(
+        FF
+        + [
+            "-stats",
+            "-stats_period",
+            "20",
+            "-i",
+            str(src.resolve()),
+            "-map",
+            "0:v:0",
+            "-map",
+            "0:a:0?",
+            "-vf",
+            "ass=optical.ass",
+            "-c:v",
+            "libx264",
+            "-threads",
+            "10",
+            "-crf",
+            "14",
+            "-preset",
+            "fast",
+            "-g",
+            "120",
+            "-colorspace",
+            "bt709",
+            "-color_primaries",
+            "bt709",
+            "-color_trc",
+            "bt709",
+            "-x264-params",
+            "colorprim=bt709:transfer=bt709:colormatrix=bt709:rc-lookahead=20",
+            "-c:a",
+            "copy",
+            "-movflags",
+            "+faststart",
+            str(tmp),
+        ],
+        cwd=HERE,
+        check=True,
+    )
+    tmp.replace(out)
+
+
 def hd_pair(src, folder):
     """Scale once, then burn English bitmap type into just one of the two outputs."""
     target = (folder / "WE-08.mp4").resolve()
@@ -136,13 +187,20 @@ def portable(src, folder):
     )
 
 
-def copy_hd(src, dst, trim=None):
+def copy_hd(src, dst, trim=None, *, captions=False):
     seek, duration, audio = [], [], ["-c:a", "copy"]
     if trim is not None:
         start, end = (round(t * FPS) for t in trim)
         seek = ["-ss", f"{start / FPS:.9f}"]
         duration = ["-t", f"{(end-start) / FPS:.9f}"]
         audio = ["-c:a", "aac", "-b:a", "256k"]
+    scale = (
+        "scale=1920:1080:flags=lanczos+accurate_rnd:in_color_matrix=bt709"
+        ":out_color_matrix=bt709,format=yuv420p"
+    )
+    if captions:
+        t = start / FPS if trim else 0.0
+        scale += f",setpts=PTS+{t}/TB,ass=optical.ass,setpts=PTS-STARTPTS"
     print("1920 x 1080", dst.name, flush=True)
     run(
         FF
@@ -156,7 +214,7 @@ def copy_hd(src, dst, trim=None):
             "-map",
             "0:a:0?",
             "-vf",
-            "scale=1920:1080:flags=lanczos+accurate_rnd:in_color_matrix=bt709:out_color_matrix=bt709,format=yuv420p",
+            scale,
             "-c:v",
             "libx264",
             "-threads",
@@ -203,7 +261,7 @@ def stills(src, folder):
         check=True,
     )
     # An opening and a seal, sampled from two different scales of the machine.
-    for tag, beat in (("e", 111.19), ("seal", 350.223), ("cosmos", 447.93)):
+    for tag, beat in (("e", 111.19), ("seal", 350.223), ("cosmos", 460.65)):
         second, index = divmod(round((0.166 + beat * 60 / 130) * FPS), FPS)
         frame = folder / f"WE-08-{tag}.png"
         flt = (
@@ -340,23 +398,36 @@ def reels(src, folder):
         if out.resolve() == src.resolve():
             raise ValueError("Output would replace the source")
         tmp = out.with_suffix(".partial.mp4")
-        copy_hd(src, tmp, trim)
+        copy_hd(src, tmp, trim, captions=(name == "infinity"))
         tmp.replace(out)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--source", type=Path, default=HERE / "WE-08-4K.mp4")
+    ap.add_argument("--source", type=Path, default=HERE / "work" / "legacy" / "WE-08-4K-clean.mp4")
     ap.add_argument(
         "--only",
-        choices=["hd", "preview", "images", "trace", "motif", "story", "sheets", "reels", "all"],
+        choices=[
+            "uhd",
+            "hd",
+            "preview",
+            "images",
+            "trace",
+            "motif",
+            "story",
+            "sheets",
+            "reels",
+            "all",
+        ],
         default="all",
     )
-    ap.add_argument("--folder", type=Path, default=HERE)
+    ap.add_argument("--folder", type=Path, default=HERE / "work" / "legacy")
     args = ap.parse_args()
     args.folder.mkdir(exist_ok=True, parents=True)
     if not args.source.is_file():
         ap.error("Render the 60 fps master first")
+    if args.only in ("uhd", "all"):
+        uhd(args.source, args.folder)
     if args.only in ("preview", "all"):
         portable(args.source, args.folder)
     if args.only in ("hd", "all"):
@@ -383,7 +454,7 @@ if __name__ == "__main__":
                 247.36,
                 281.43,
                 350.223,
-                447.93,
+                460.65,
             ],
             "story",
         )

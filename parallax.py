@@ -36,11 +36,11 @@ def proof(f, q):
 
 
 def nested(u):
-    from orrery import retreat
+    from orrery import PERIOD, START_ORDER, retreat
     from studio import Frame
 
-    q = Frame(447.92)
-    retreat(q, 2.031 + u, 1.39)
+    q = Frame(460.65)
+    retreat(q, START_ORDER + 2.0 + u, 7.223, pin_scale=PERIOD ** (-2.0 - u))
     return q
 
 

@@ -3,7 +3,8 @@
 'use strict'
 ;(() => {
   const $=id=>document.getElementById(id)
-  const {load,run,learn,sample,ids,training,snapshots,probe}=gestureNet
+  const {load,run,learn,sample,ids,training,snapshots}=gestureNet
+  const {cue,inspect}=gestureProbe
   const symbols=['·','↗','→','Ⅱ','↖','↘','STAY','LEAVE']
   const vectors=[[0,0],[2.82,1.54],[1.94,0],[0,0],[-1.42,1.41],[3.26,-1.38]]
   const colors=['#f6ebd8','#fa3826']
@@ -11,7 +12,25 @@
   let weights=load(0), sequence=ids.slice(), selected=19
   let state=run(weights,sequence), comparison=null
   let history=[], sampleSeq=null, samples=[], changes=[], previous=''
-  let filmBeat=0, phase=0, lastTick=-1, priorIndex=-1
+  let filmBeat=0, phase=0, lastTick=-Infinity, priorIndex=-1
+  let at=cue(0), blade=7, mode=null, projected
+  const lens=document.createElement('button')
+  lens.type='button'
+  lens.id='folds'
+  lens.textContent='折叶'
+  lens.setAttribute('aria-label','切换十二片折叶与神经元连线')
+  $('heads').after(lens)
+  const cv=$('neurons')
+  const pad=x=>String(x).padStart(2,'0')
+  const isPre=()=>!manual&&(at.mode==='fit'||at.mode==='standby')
+  const folding=()=>!isPre()&&(mode==='folds'||mode===null&&at.mode==='folds')
+  const focus=()=>folding()?17:selected
+  const trace=()=>{
+    if(projected?.state!==state||projected.key!==focus()){
+      projected={state,key:focus(),...inspect(weights,state,focus())}
+    }
+    return projected
+  }
   const clamp=(x,a,b)=>Math.max(a,Math.min(x,b))
   const percent=x=>(100*x).toFixed(2)+'%'
   const argmax=p=>p.indexOf(Math.max(...p))
@@ -19,22 +38,6 @@
   function ramp(a,b,t){
     const x=clamp((t-a)/(b-a),0,1)
     return x*x*(3-2*x)
-  }
-  const checkpoint=b=>Math.round(39*ramp(4,24,b))
-  // Same key events as ledger.countdown. The partial command never reaches
-  // the decoder. Seek directly to any frame without replaying the keystrokes.
-  const keysAt=[0,1.027,1.947,2.908,3.803,4.68,5.619]
-  const spans=[.344,.285,.351,.236,.207,.159,.52]
-  const sent=keysAt.slice(0,-1).map((v,i)=>v+spans[i])
-  function counts(b){
-    if(b<344||b>=350)return null
-    const beat=b-344, k=keysAt.filter(t=>t<=beat).length-1
-    const typed=ramp(-.022,spans[k],beat-keysAt[k])
-    const done=sent.filter(t=>t<=beat).length, start=done?sent[done-1]:0
-    const duration=Math.min(.72,.95*(keysAt[done]-start))
-    const pulse=done?clamp((beat-start)/duration,0,1):1
-    return {prompt:'leave()'.slice(0,Math.floor(typed*7+.35)),key:done?13+done:19,
-            pulse,depth:done-Number(pulse<.847)}
   }
   function live(){
     if(manual)return
@@ -46,7 +49,7 @@
     priorIndex=-1
     sampleSeq=null
     samples=[]
-    state=run(weights,sequence)
+    state=run(weights,sampleSeq||sequence)
   }
   function snapshot(){
     live()
@@ -121,8 +124,9 @@
   }
   $('sync').onclick=()=>{
     manual=false;history=[];restart()
-    last=-1;lastTick=-1;priorIndex=-1
-    step($('v').currentTime)
+    mode=null;head=0
+    last=-1;lastTick=-Infinity;priorIndex=-1
+    step(booth.clock())
   }
   $('keep').onclick=()=>remember(6)
   $('exit').onclick=()=>remember(7)
@@ -132,7 +136,40 @@
     update(gate?'屏蔽只改变可选项，原始权重保持不变。':'恢复两个可选项。')
   }
   $('extrapolate').onclick=next
-  $('heads').onclick=()=>{head=(head+1)%4;readout();paint()}
+  $('heads').onclick=()=>{
+    head=folding()?1:(head+1)%4
+    mode='route'
+    readout();paint()
+  }
+  lens.onclick=()=>{
+    mode=folding()?'route':'folds'
+    head=0
+    readout();paint()
+  }
+  function chooseBlade(i){
+    blade=(i+12)%12
+    readout();paint()
+  }
+  cv.addEventListener('keydown',event=>{
+    if(!folding())return
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowDown:-1,ArrowUp:1,
+                 Home:-blade,End:11-blade}[event.key]
+    if(delta===undefined)return
+    event.preventDefault()
+    event.stopPropagation()
+    chooseBlade(blade+delta)
+  })
+  cv.addEventListener('click',event=>{
+    if(!folding())return
+    // The narrow layout applies object-fit:contain to this canvas.
+    const rect=cv.getBoundingClientRect()
+    const scale=Math.min(rect.width/cv.width,rect.height/cv.height)
+    const x=(event.clientX-rect.left-rect.width/2)/scale+cv.width/2-154
+    const y=(event.clientY-rect.top-rect.height/2)/scale+cv.height/2-157
+    if(Math.hypot(x,y)>150)return
+    chooseBlade(Math.floor((Math.atan2(y,x)+Math.PI/2)*6/Math.PI))
+    cv.focus({preventScroll:true})
+  })
   for(let i=0;i<5;i++){
     const k=document.createElement('button')
     k.onclick=()=>change(i)
@@ -140,21 +177,22 @@
     $('keys').append(k)
   }
   function readout(){
-    const pre=!manual&&filmBeat>=4&&filmBeat<24
-    const cp=checkpoint(filmBeat)
-    const count=!manual&&counts(filmBeat)
-    const odds=gate?1:pre?probe[2*cp]:state.stay
-    $('sourceTag').textContent=manual?'本次实验':(pre?'训练回放':'跟随影片')
+    const pre=isPre(), standby=!manual&&at.mode==='standby'
+    const cp=at.fit??0, count=!manual&&at.mode==='count'
+    const odds=gate?1:manual?state.stay:at.gauge??0
+    const folds=folding()
+    $('sourceTag').textContent=manual?'本次实验':standby?'待机':pre?'训练回放':'跟随影片'
     $('sourceTag').classList.toggle('lit',manual)
-    $('signal').textContent=count?count.prompt:sampleSeq?'sample --greedy':pre?'fit --batch 48':changes.length?'step --target '+symbols[changes.at(-1)]:'decode --last 20'
-    $('statusLog').textContent=pre?'adamw   step '+(10*cp):'L2   H3   d24   ff48  /  '+(gate?'mask':'open')
+    $('signal').textContent=standby?'_':count?at.typed:sampleSeq?'sample --greedy':pre?'fit --batch 48':changes.length?'step --target '+symbols[changes.at(-1)]:'decode --last 20'
+    $('statusLog').textContent=standby?'':pre?'adamw   step '+(10*cp):
+      'L2 · 3 heads · '+(manual?'step ':'ckpt ')+pad(depth)+(gate?' / mask':'')
     $('length').textContent=count?'live':depth?'update '+String(depth).padStart(2,'0'):'5 tokens'
     ;[...$('keys').children].forEach((node,i)=>{
       const code=sequence[15+i]
       node.textContent=symbols[code]
       node.title=i===2?'在停顿和向右之间切换':'依次切换动作'
       node.setAttribute('aria-label','动作 '+(i+1)+'，当前 '+symbols[code]+'，按下更改')
-      node.classList.toggle('focus',i+15===selected)
+      node.classList.toggle('focus',!pre&&i+15===focus())
     })
     // During continuation the film retains the original probe. Keep that value
     // above the ranked next symbols of the rolling, self-generated sequence.
@@ -168,51 +206,78 @@
     for(let j=0;j<2;j++){
       const val=ranked?ranked[j][0]:(j?1-odds:odds)
       $('cand'+j).textContent=ranked?'NEXT '+(j+1)+'  '+symbols[ranked[j][1]]:symbols[6+j]
-      $('prob'+j).textContent=percent(val)
-      $('p'+j).style.width=percent(val)
+      $('prob'+j).textContent=standby?'—':percent(val)
+      $('p'+j).style.width=standby?'0%':percent(val)
     }
-    if(pre)head=0
-    $("heads").disabled=pre
-    $('viewTitle').textContent=pre?"FIT / 390":head?'ATTN.02 / '+head:manual?'FFN.02':'FFN.02 · '+selected
-    $('heads').textContent=head===0?'看注意力 ↗':head<3?'下一头 →':'看激活 ↗'
+    if(pre){head=0;mode=null}
+    $('heads').disabled=pre
+    lens.disabled=pre
+    lens.setAttribute('aria-pressed',String(folds))
+    lens.textContent=folds?'连线':'折叶'
+    lens.title=folds?'回到两层激活与加权值通道':'查看三个头对应的十二片折叶'
+    $('viewTitle').textContent=standby?'OFF':pre?'FIT / 390':folds?'K17 → Q19':
+      head?'L2 · H'+head:'K'+pad(selected)+' → Q19'
+    $('heads').textContent=head===0?'注意力':head<3?'下一头 →':'连线'
+    cv.style.cursor=folds?'pointer':''
+    cv.tabIndex=folds?0:-1
+    cv.setAttribute('role',folds?'slider':'img')
+    if(folds){
+      const term=trace().pairs[blade][17]
+      cv.setAttribute('aria-label','查看折叶，方向键切换')
+      cv.setAttribute('aria-valuemin','1')
+      cv.setAttribute('aria-valuemax','12')
+      cv.setAttribute('aria-valuenow',String(blade+1))
+      cv.setAttribute('aria-valuetext','第 '+(1+(blade>>2))+' 头，第 '+(1+blade%4)+' 对，点积分项 '+term.toFixed(4))
+    }else{
+      cv.setAttribute('aria-label',pre?'训练隐藏状态':head?'末位查询对每个历史动作的注意力':'从第一层历史动作到第二层末位的激活')
+      for(const attr of ['min','max','now','text'])cv.removeAttribute('aria-value'+attr)
+    }
     $('undo').disabled=!history.length
-    $('sync').disabled=!manual
+    $('sync').disabled=!manual&&mode===null
     $('mask').setAttribute('aria-pressed',String(gate))
     $('mask').textContent=gate?'恢复 LEAVE':'屏蔽 LEAVE'
-    $('metricLabel').textContent=pre?'training loss':(gate?'P(raw STAY)':'−log P(STAY)')
-    $('meter').textContent=pre?(cp?fmt(training[10*cp-1]):'—'):gate?percent(state.stay):fmt(-Math.log(Math.max(1.e-9,state.stay)))
+    const raw=gate||count||!manual&&filmBeat>=240&&filmBeat<256
+    $('metricLabel').textContent=pre?'training loss':(raw?'P(raw STAY)':'−log P(STAY)')
+    $('meter').textContent=pre?(cp?fmt(training[10*cp-1]):'—'):raw?percent(state.stay):fmt(-Math.log(Math.max(1.e-9,state.stay)))
     if(sampleSeq){
       $('metricLabel').textContent='原手势 · P(STAY)'
       $('meter').textContent=percent(run(weights,sequence).stay)
     }
-    let line=samples.length?samples.slice(-6).map(t=>symbols[t]).join(' '):changes.length?changes.slice(-4).map(t=>symbols[t]).join('  '):sequence.slice(-5).map(t=>symbols[t]).join(' ')
+    let line=standby?'':samples.length?samples.slice(-6).map(t=>symbols[t]).join(' '):changes.length?changes.slice(-4).map(t=>symbols[t]).join('  '):sequence.slice(-5).map(t=>symbols[t]).join(' ')
     if(!manual&&!samples.length&&depth)line=Array(Math.min(3,depth)).fill('STAY').join('  ')
-    $('stream').textContent=(samples.length?'out  ':changes.length||(!manual&&depth)?'set  ':'in   ')+line
-    const msg=pre?'从训练记录每十步取一次样本。':samples.length?'NEXT 显示新上下文里概率最高的两个符号。上方保留原手势的判断。':gate?'输出端已屏蔽 LEAVE，原始概率仍然存在。':'概率只比较留下和离开。可改第三步，或用另一种标签训练一次。'
-    const desc=manual&&previous?previous:msg
+    $('stream').textContent=standby?'':(samples.length?'out  ':changes.length||(!manual&&depth)?'set  ':'in   ')+line
+    const msg=standby?'播放开始后，双终端会随影片启动。':pre?'每十步回放一次末位隐藏状态。修改手势将从训练完成后开始。':
+      samples.length?'NEXT 显示续写窗口的前两名。上方保留原手势的判断。':
+      gate?'出口已关闭。上方仍保留模型给出的原始概率。':
+      count?'收到一次完整请求，连线就换一组。概率条稍后追上这次计算。':
+      '第一层的动作经过三个注意力头，传到第二层末位。试试换一种标签。'
+    let desc=manual&&previous?previous:msg
+    if(folds){
+      const h=blade>>2
+      desc='第 '+(h+1)+' 头，第 '+(blade%4+1)+' 对。点积分项 '+fmt(trace().pairs[blade][17])+
+        ' 影响叶深，K17 的注意力为 '+percent(trace().attention[h][17])+'。点选其他折叶可对比。'
+    }else if(head){
+      desc='底行是 Q19，白框里的 K'+pad(selected)+' 占 '+percent(trace().attention[head-1][selected])+
+        '。右侧另列出最受关注的三个位置。'
+    }
+    // Live region updates belong to discrete user edits, not every frame of the song.
+    $('netStatus').setAttribute('aria-live',manual?'polite':'off')
     if($('netStatus').textContent!==desc)$('netStatus').textContent=desc
   }
   function step(seconds){
     if(!shown||manual)return
-    const b=filmBeat=(seconds-.166)*130/60
     const now=Math.round(seconds*60)
     if(now===lastTick)return
     lastTick=now
-    // Load the preceding state on seek. During normal playback redo the actual
-    // gradient update on the first frame after the sample has been stored.
-    let index=clamp(1+Math.floor((b-240.17-2*.819)/2),0,6)
-    const count=counts(b)
-    if(count)index=count.depth
-    const pre=b>=4&&b<24
-    const cp=checkpoint(b)
-    const tick=b>=240&&b<252.17?clamp((b-240.17)/2,0,5.9999):Math.max(0,b*.858)
-    phase=count?count.pulse:tick%1
-    const chosen=count?count.key:b>=8&&b<16?clamp(Math.floor((b-8)*.717+15),15,19):
-                   b>=52&&b<64?clamp(15+Math.floor((b-52)*.46),15,19):
-                   pre||b<24||b>=320&&b<384?19:14+Math.floor(tick%6)
+    const oldStrike=at.strike
+    at=cue(seconds)
+    const advanced=at.strike!==oldStrike&&at.mode==='folds'&&at.strike>0
+    if(advanced)blade=Math.min(11,at.strike-1)
+    const b=filmBeat=at.beat
+    const {checkpoint:index,key:chosen,gate:mask}=at
+    phase=at.phase
     const s=b>=352&&b<384?clamp(Math.floor((b-352+1.04)/1.84)+2,0,9):0
-    const mask=b>=267.74&&b<344||b>=350&&b<352
-    const key=[index,pre?cp:-1,chosen,s,mask].join('/')
+    const key=[index,at.fit,chosen,s,mask,at.mode].join('/')
     if(key!==last){
       last=key
       if(priorIndex!==index){
@@ -230,7 +295,7 @@
       state=run(weights,sampleSeq||sequence)
       readout()
     }
-    if(count&&$('signal').textContent!==count.prompt)$('signal').textContent=count.prompt
+    else if(advanced||at.mode==='count'||b>=240&&b<253)readout()
     paint()
   }
   // Only the traces on the glass follow the power cut. A pause, seek or
@@ -255,10 +320,10 @@
     }
     m.clearRect(0,0,520,172)
     g.clearRect(0,0,520,315)
-    const pre=!manual&&filmBeat>=4&&filmBeat<24
-    const probeIndex=checkpoint(filmBeat)
+    const pre=isPre(), probeIndex=at.fit??0
+    if(!manual&&at.mode==='standby')return
     const off=filmBeat-445
-    const shrinking=!manual&&!head&&(!$('v').paused||$('v').ended)&&off>=0
+    const shrinking=!manual&&(!$('v').paused||$('v').ended)&&off>=0
     if(shrinking&&off>=1.176)return
     if(shrinking){
       const h=1-ramp(0,.268,off)
@@ -304,7 +369,7 @@
             for(const side of [-1,1])
               line(m,sx-10*rx-6*side*ry,sy-10*ry+6*side*rx,sx,sy,shade,1,3)
           }
-          if(i+15===selected){
+          if(i+15===focus()){
             dot(m,x+94,y1,j?9:11,shade)
             if(!j)dot(m,x+94,y1,7,'#0d0e10')
           }
@@ -313,100 +378,194 @@
         }
       }
     }
-    if(head){
-      const i0=(head-1)*400
-      const attention=state.modes[1]
-      const dotAt=(i,j)=>[16+j*15,14+i*14.86]
-      for(let i=0;i<20;i++)for(let j=0;j<=i;j++){
-        const a=attention[i0+i*20+j]
-        const [x,y]=dotAt(i,j)
-        g.fillStyle=a>.21?cream:red
-        g.globalAlpha=Math.min(1,.096+Math.sqrt(a)*1.63+(i===selected?.19:0))
+    function heatmap(){
+      const offset=(head-1)*400
+      const a=state.modes[1]
+      const xy=(q,k)=>[15+k*15,11+q*14.9]
+      for(let q=0;q<20;q++)for(let k=0;k<=q;k++){
+        const intensity=a[offset+q*20+k]**.431
+        const [x,y]=xy(q,k)
+        g.fillStyle=intensity>.66?cream:red
+        g.globalAlpha=Math.min(1,.09+intensity*1.5+(q===19?.18:0))
         g.fillRect(x-5.92,y-5.85,12,12)
       }
-      const [a,b]=dotAt(selected,selected)
-      const items=Array.from({length:selected+1},(_,j)=>[attention[i0+selected*20+j],j]).sort((a,b)=>b[0]-a[0])
-      line(g,7,b+7,307,b+7,cream,.84)
-      label(g,338,44,'Q'+String(selected).padStart(2,'0'))
-      items.slice(0,4).forEach(([weight,j],k)=>{
-        const y=93+k*56
-        label(g,336,y,'K'+String(j).padStart(2,'0')+' '+(100*weight).toFixed(1)+'%')
-        line(g,336,y+12,336+162*weight,y+12,red,.95,6)
+      const [x,y]=xy(19,selected)
+      line(g,7,y+11,308,y+11,cream,.84)
+      g.globalAlpha=1
+      g.strokeStyle=cream
+      g.lineWidth=2.5
+      g.strokeRect(x-8,y-8,16,16)
+      const last=trace().attention[head-1]
+      const ranked=Array.from(last,(v,i)=>[v,i]).sort((p,q)=>q[0]-p[0])
+      label(g,330,32,'Q19')
+      ;[[last[selected],selected],...ranked.slice(0,3)].forEach(([weight,k],i)=>{
+        const yy=76+i*57+(i?25:0)
+        label(g,329,yy,'K'+pad(k)+' '+(100*weight).toFixed(2)+'%')
+        line(g,330,yy+13,500,yy+13,cream,.11,5)
+        line(g,330,yy+13,330+170*weight,yy+13,i?red:cream,1,6)
+        if(i===0)line(g,330,yy+40,505,yy+40,cream,.41,1)
       })
-    }else{
-      // A true slice of the second FFN. Draw the largest signed products at each
-      // receiving unit. Front-end sampling of the sparse wiring changes no prediction.
-      const sampleAt=(position,cp,record=state,w=weights)=>{
-        if(pre){
-          const slice=k=>snapshots.subarray(cp*120+24*k,cp*120+24*(k+1))
-          return [slice(0),slice(2),slice(4)]
+    }
+    function iris(){
+      const {pairs,attention,blades}=trace()
+      const matching=!manual&&at.mode==='folds'
+      const angles=matching?gestureProbe.aperture(at.strike,at.phase):gestureProbe.aperture()
+      const r=2*Math.PI/12, cx=154, cy=157
+      const point=(length,t)=>[cx+length*Math.cos(t),cy+length*Math.sin(t)]
+      function ray(a,b,c,alpha,w=2){line(g,...a,...b,c,alpha,w)}
+      function area(pts,ink,alpha){
+        g.fillStyle=ink;g.globalAlpha=alpha
+        g.beginPath()
+        g.moveTo(...pts[0]);for(const p of pts.slice(1))g.lineTo(...p)
+        g.closePath();g.fill()
+      }
+      // Front elevation of the physical blades. The three sectors of
+      // the rotor use one head each, with four RoPE pairs to a head.
+      g.lineWidth=1.5
+      for(const j of [0,1,2]){
+        const t=j*4*r-Math.PI/2
+        g.strokeStyle=j===(blade>>2)?cream:red;g.globalAlpha=.83
+        g.beginPath();g.arc(cx,cy,147,t+.019,t+4*r-.019);g.stroke()
+        ray(point(139,t),point(151,t),cream,.99,3)
+      }
+      const active=angles.filter(f=>f>0).length
+      if(active<12||angles[11]<1){
+        g.beginPath();g.arc(cx,cy,32,0,2*Math.PI)
+        g.strokeStyle=cream;g.globalAlpha=.98;g.lineWidth=7;g.stroke()
+      }
+      for(let j=0;j<12;j++){
+        const chosen=blade===j, entry=blades[j]
+        const t=j*r-Math.PI/2
+        const reach=72*entry.radius
+        const u=point(reach,t+r*.69)
+        // The faint rail is the footprint of a leaf, even before it seats.
+        ray(point(59,t),point(135,t+.14),red,.28)
+        ray(point(reach-4,t+r*.69),point(reach+6,t+r*.69),chosen?cream:red,1,5)
+        if(angles[j]<.005)continue
+        const end=t+angles[j]*r
+        const a=point(2,t), b=point(2,end)
+        const c=point(56,end), d=point(56,t)
+        const tip=point(reach,end+.145)
+        const ridge=point(reach-12,t+.23)
+        area([b,a,d,c],['#e12a20','#a31b17','#cc211e','#831412'][j%4],1)
+        area([d,c,u],chosen?cream:red,.48+.42*entry.charge)
+        area([d,ridge,u],red,.39)
+        area([c,u,tip],red,.19+.057*entry.depth)
+        for(const [p,q] of [[d,ridge],[ridge,u],[u,tip],[c,tip],[d,c]]){
+          ray(p,q,chosen?cream:red,chosen?1:.84,chosen?2.6:1.5)
         }
-        const base=position*24
-        const x=record.hidden[2].slice(base,base+24).map((v,i)=>v+record.hidden[3][base+i])
-        const avg=x.reduce((s,v)=>s+v,0)/24
-        const std=Math.sqrt(x.reduce((s,v)=>s+(v-avg)**2,0)/24+1e-5)
-        const normalized=x.map((v,i)=>(v-avg)/std*w[7320+i]+w[7344+i])
-        const gelu=record.activity[1].subarray(position*48,position*48+48)
-        const delta=record.hidden[4].slice(base,base+24).map((v,i)=>v-x[i])
-        return [normalized,gelu,delta]
-      }
-      const slices=sampleAt(selected,probeIndex)
-      const previous=manual
-        ?(comparison?sampleAt(selected,probeIndex,comparison.state,comparison.weights):slices)
-        :sampleAt(selected<=14?19:selected-1,Math.max(0,probeIndex-1))
-      const digit=(t,k)=>{
-        const columns=slices[t].length/8
-        const start=[12,columns===6?214:241,469][t]
-        return [start+18*(k%columns),47+Math.floor(k/columns)*32]
-      }
-      for(let j=0;j<2;j++){
-        const from=slices[j], to=slices[j+1]
-        for(let k=0;k<to.length;k++){
-          const offset=(j===0?7368:8568)+k*from.length
-          const top=pre?[[k,to[k]-from[k]]]:Array.from(from,(v,i)=>[i,v*weights[offset+i]])
-            .sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,2)
-          for(const [i,val] of top){
-            const [x0,y0]=digit(j,i),[x1,y1]=digit(j+1,k)
-            const f=Math.abs(Math.tanh(1.8*val))
-            const p=manual?.6:(phase-.065-.37*j)/.316-.135*(1-f)
-            line(g,x0,y0,x1,y1,val>0?red:cream,.064+.462*f,1.52)
-            if(f>.174&&p>0&&p<1){
-              const x=x0+p*(x1-x0),y=y0+p*(y1-y0)
-              if(!manual){
-                const tail=Math.max(0,p-.19)
-                line(g,x0+tail*(x1-x0),y0+tail*(y1-y0),x,y,val>0?red:cream,.89*f,2.9)
-              }
-              dot(g,x,y,1.83+2.17*f,cream,.93*f)
-            }
+        if(angles[j]>.22){
+          for(let k=0;k<20;k++){
+            const h=t+(end-t)*.83, rad=11+2.14*k
+            const mark=point(rad,h)
+            const len=entry.lengths[k]*127
+            const hit=chosen&&k===17
+            ray(mark,[mark[0]+len*Math.sin(h),mark[1]-len*Math.cos(h)],
+                cream,hit?1:.13+.84*entry.light[k],hit?2.8:1.47)
           }
         }
       }
+      const h=blade>>2, p=pairs[blade][17], a=attention[h][17]
+      label(g,321,32,'H'+(h+1)+' / '+pad(1+blade%4))
+      label(g,321,81,'Q·K / √8')
+      label(g,321,110,(p>=0?'+':'')+p.toFixed(4))
+      label(g,321,154,'A [17]')
+      label(g,321,183,percent(a))
+      label(g,321,227,'Z  '+blades[blade].depth.toFixed(3))
+      // All twelve signed pair products, grouped by head. Selection of the
+      // longest product is NOT required to see a small one.
+      line(g,319,277,515,277,cream,.4)
+      for(let j=0;j<12;j++){
+        const x=325+j*15+(j>>2)*10
+        const term=pairs[j][17]
+        line(g,x,277,x,277-33*Math.tanh(term),blade===j?cream:red,.92,10)
+        if(j===blade)dot(g,x,310,3,cream)
+      }
+    }
+    function network(){
+      const route=pre?null:trace()
+      const units=pre?[0,2,4].map(j=>snapshots.subarray(120*probeIndex+24*j,120*probeIndex+24*j+24)):
+        [route.first,route.values,route.last]
+      const clock=manual?null:at.mode==='count'?phase:(phase-.095)/.905
+      const tall=!manual&&at.mode==='count'
+      const first=tall?.095:.105, last=tall?.566:.774
+      const peaks=[first,(first+last)/2,last]
+      const cell=(j,k)=>{
+        if(j===1&&!pre)return [260,39.5+10*k]
+        const cols=units[j].length/8
+        return [[65,260,455][j]+(k%cols-(cols-1)/2)*20,44+Math.floor(k/cols)*32]
+      }
+      const heading=pre?['h[0]','h[2]','h[4]']:['FF1 K'+pad(selected),'A · V','FF2 Q19']
+      for(let j=0;j<3;j++)label(g,[13,224,403][j],19,heading[j])
+      function bundle(weights,layer,n){
+        // Keep the strongest incoming term for each receiver, then select
+        // the 19 or 24 strongest, exactly as the centre plate does.
+        const edges=weights.map((row,to)=>{
+          let from=0
+          for(let k=1;k<row.length;k++)if(Math.abs(row[k])>Math.abs(row[from]))from=k
+          return {from,to,val:row[from]}
+        }).sort((a,b)=>Math.abs(b.val)-Math.abs(a.val)).slice(0,n)
+        const max=Math.abs(edges[0].val)+1e-9
+        for(const {from,to,val} of edges){
+          const [x0,y0]=cell(layer,from),[x1,y1]=cell(layer+1,to)
+          const strength=Math.sqrt(Math.abs(val)/max)
+          const hue=val>0?red:cream
+          line(g,x0,y0,x1,y1,hue,.11+.54*strength,1+1.49*strength)
+          if(clock===null)continue
+          const t=(clock-peaks[layer])/(peaks[layer+1]-peaks[layer])
+          const u=clamp(1.15*t-.1*(1-strength),0,1)
+          if(u<=0||u>=1)continue
+          const x=x0+u*(x1-x0), y=y0+u*(y1-y0)
+          const tail=Math.max(0,u-.18)
+          const hot=Math.sin(Math.PI*u)**.62
+          line(g,x0+tail*(x1-x0),y0+tail*(y1-y0),x,y,hue,strength*hot,4)
+          dot(g,x,y,2.2+2.6*strength,cream,hot)
+        }
+      }
+      if(pre){
+        for(let j=0;j<2;j++)for(let i=0;i<24;i++){
+          line(g,...cell(j,i),...cell(j+1,i),units[j+1][i]>units[j][i]?red:cream,.23)
+        }
+      }else{
+        bundle(route.stem,0,19)
+        bundle(route.branch,1,24)
+      }
       for(let j=0;j<3;j++){
-        label(g,[5,242,474][j],19,String(slices[j].length))
-        // In a paused experiment, leave a small signed difference under each
-        // cell. No animation timer advances while the user studies a change.
-        const peakDelta=Math.max(1e-8,...slices[j].map((v,i)=>Math.abs(v-previous[j][i])))
-        slices[j].forEach((val,i)=>{
-          const [x,y]=digit(j,i)
-          const amp=Math.abs(Math.tanh(val))
-          const change=Math.tanh(Math.abs(val-previous[j][i]))
-          const peak=manual?0:Math.exp(-(((phase-.073-.37*j)/.142)**2))
-          const power=manual?amp:Math.min(1,.46*amp+.19*change+peak*(.56*amp+.43*change))
+        const peak=clock===null?0:Math.exp(-(((clock-peaks[j])/.115)**2))
+        const mean=units[j].reduce((s,v)=>s+Math.abs(v),0)/units[j].length
+        units[j].forEach((value,k)=>{
+          const [x,y]=cell(j,k), hue=value>0?red:cream
+          const f=Math.tanh(Math.abs(value)/(1.7*mean+1e-9))
+          const power=Math.min(1,.16+.77*f+peak*.5)
+          if(j===1&&!pre){
+            const w=(4+(28+17*peak)*f)*Math.sign(value)
+            line(g,x,y,x+w,y,hue,power,6)
+            return
+          }
           g.globalAlpha=1
-          g.fillStyle='#221b1e'
-          g.fillRect(x-7,y-9,14,18)
-          g.fillStyle=val>0?red:cream
-          g.globalAlpha=.098+.902*power
-          const dy=manual?9:3.7+5.3*power
-          g.fillRect(x-7,y-dy,14,2*dy)
-          if(manual){
-            const diff=(val-previous[j][i])/peakDelta
-            if(Math.abs(diff)>.06)line(g,x-7,y+12,x-7+14*Math.abs(diff),y+12,diff>0?red:cream,.98,2)
+          g.fillStyle='#221b1e';g.fillRect(x-8,y-11,16,22)
+          g.globalAlpha=power;g.fillStyle=hue
+          const h=3+8*f
+          g.fillRect(x-8,y-h,16,2*h)
+          if(manual&&comparison){
+            const prev=j===0?comparison.state.activity[0][selected*48+k]:
+              comparison.state.activity[1][19*48+k]
+            const d=Math.tanh(3*(value-prev))
+            if(Math.abs(d)>.005)line(g,x-8,y+13,x-8+16*Math.abs(d),y+13,d>0?red:cream,.99,2)
           }
         })
       }
-      label(g,8,312,pre?'TRAIN / hidden[19]':'LayerNorm   /   GELU   /   W2')
+      if(!pre){
+        for(let j=1;j<3;j++)line(g,218,34.5+80*j,302,34.5+80*j,cream,.23)
+        line(g,260,35,260,276,cream,.51,1.2)
+      }
+      label(g,49,309,pre?'24':'48')
+      label(g,pre?244:228,309,pre?'24':'3 × 8')
+      label(g,440,309,pre?'24':'48')
     }
+    if(folding())iris()
+    else if(head)heatmap()
+    else network()
     if(shrinking){
       const energy=ramp(.13,.262,off)*(1-ramp(.603,1.176,off))
       const radius=247*(1-ramp(.377,.685,off))
@@ -424,9 +583,23 @@
   }
   globalThis.booth={
     step,
-    show(on){shown=on;lastTick=-1;last=-1;if(on){step($('v').currentTime);readout();paint()}},
+    clock:()=>$('v').currentTime,
+    show(on){shown=on;lastTick=-Infinity;last=-1;if(on){step(this.clock());readout();paint()}},
+    get reading(){
+      if(!shown||isPre())return null
+      const key=focus()
+      return {query:19,key,checkpoint:manual?null:depth,raw:state.stay,masked:gate,
+              mode:folding()?'folds':head?'attention':'route',head:head||null,
+              attention:trace().attention.map(p=>p[key]),blade,termKey:17,term:trace().pairs[blade][17]}
+    },
     get active(){return shown},
     get manual(){return manual},
+    // Pin the same coordinate pair as the central press without changing its weights.
+    leaf(i){
+      if(!shown||isPre())return
+      mode='folds';head=0
+      chooseBlade(Math.max(0,Math.min(11,i|0)))
+    },
     clear(){$('sync').click()}
   }
 })()

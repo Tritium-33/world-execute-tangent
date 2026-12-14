@@ -2,134 +2,35 @@
 
 from syntax import *
 from gnomon import hub, structure, shadow
-from dynamics import level
+from delight import register
 
 
-@lru_cache(None)
-def aperture():
-    """Cut a condensed, geometric ILLEGAL into a lintel measured in cap heights.
-
-    Each pair is the horizontal section of a hole. Splitting at the corners
-    rather than sampling a bitmap keeps the openings clean in perspective.
-    """
-
-    def holes(y, row):
-        x = 0.0
-        for ch in "ILLEGAL":
-            if ch == "I":
-                yield x, x + 0.235
-                x += 0.235
-            elif ch == "L":
-                yield x, x + (0.559 if row < 0.2 else 0.231)
-                x += 0.559
-            elif ch == "E":
-                yield x, x + (
-                    0.587 if row < 0.2 or row > 0.8 else 0.526 if 0.403 < row < 0.586 else 0.231
-                )
-                x += 0.587
-            elif ch == "G":
-                inset = max(0.0, 0.081 - y, y - 0.919)
-                if row < 0.2 or row > 0.8:
-                    yield x + inset, x + 0.701 - inset
-                else:
-                    yield x, x + 0.218
-                    if row < 0.569:
-                        yield x + (0.346 if row > 0.395 else 0.483), x + 0.701
-                    elif row > 0.672:
-                        yield x + 0.483, x + 0.701
-                x += 0.701
-            elif ch == "A":
-                outer = 0.193 * y
-                inner = 0.222 + 0.193 * y
-                if 0.229 < row < 0.401 or row > 0.757:
-                    yield x + outer, x + 0.736 - outer
-                else:
-                    yield x + outer, x + inner
-                    yield x + 0.736 - inner, x + 0.736 - outer
-                x += 0.736
-            x += 0.094
-
-    y = [
-        -0.223,
-        0.0,
-        0.081,
-        0.2,
-        0.229,
-        0.395,
-        0.401,
-        0.403,
-        0.569,
-        0.586,
-        0.672,
-        0.757,
-        0.8,
-        0.919,
-        1.0,
-        1.223,
-    ]
-    faces, wall, floor = [], [], []
-    span = list(holes(0.0, 0.0))[-1][1]
-
-    def section(v, r):
-        parts = list(holes(v, r)) if 0.0 < r < 1.0 else []
-        bounds = [-1.12] + [p for interval in parts for p in interval] + [span + 1.12]
-        return np.array(bounds).reshape(-1, 2) - span / 2
-
-    for y0, y1 in zip(y, y[1:]):
-        middle = (y0 + y1) * 0.5
-        lower = section(y0, middle)
-        upper = section(y1, middle)
-        for (l, r), (m, n) in zip(lower, upper):
-            a, b = vec(l, y0 - 0.5, 0.0), vec(r, y0 - 0.5, 0.0)
-            c, d = vec(n, y1 - 0.5, 0.0), vec(m, y1 - 0.5, 0.0)
-            faces.append([a, b, c, d])
-            for p, q in ((a, d), (c, b)):
-                wall.append([p, q, q - 0.116 * Z, p - 0.116 * Z])
-            for p, q in ((a, b), (c, d)):
-                floor.append([q, p, p - 0.116 * Z, q - 0.116 * Z])
-    return span, V(faces), V(wall), V(floor)
-
-
-def surface(q, facets, tone, emission):
-    verts = facets @ q.M.T + q.p
-    normal = np.cross(verts[:, 1] - verts[:, 0], verts[:, 2] - verts[:, 0])
-    normal /= np.maximum(1.0e-9, np.linalg.norm(normal, axis=1, keepdims=True))
-    data = np.empty((len(verts), 4, 10), np.float32)
-    data[:, :, :3] = verts
-    data[:, :, 3:6] = normal[:, None, :]
-    data[:, :, 6:9] = tone
-    data[:, :, 9] = emission
-    q.m.append(data[:, [0, 1, 2, 2, 3, 0]].reshape(-1, 10))
-
-
-def lintel(q, t, hinge, light):
-    if t < 0.0002:
+def refused(track, u, eye, point, radius):
+    """The same cutting die, at the far end of the same rail."""
+    rise = ramp(10.223, 11.65, u)
+    sink = ramp(14.14, 15.73, u)
+    size = rise * (1.0 - sink)
+    if size <= 0.001:
         return
-    span, faces, walls, floors = aperture()
-    g = local(q, origin, rx(hinge) * 1.893)
-    surface(g, faces, V([0.008, 0.007, 0.011]) * t, 0.047)
-    surface(g, walls, V([0.32, 0.021, 0.012]) * light, 0.192)
-    surface(g, floors, V([0.76, 0.065, 0.021]) * light, 0.19)
-    # The light is a real second surface, visible only through the cuts.
-    lamp = lerp(V([1.47, 0.047, 0.009]), V([1.69, 0.554, 0.171]), light**3)
-    g.box([0.0, 0.0, -0.133], [span + 2.15, 1.401, 0.029], lamp, light, kind=5)
-    for side in (-1.0, 1.0):
-        g.box([0.0, 0.755 * side, -0.086], [span + 2.24, 0.067, 0.222], CHAR, 0.13)
-        g.box([0.0, 0.783 * side, 0.039], [span + 2.24, 0.012, 0.011], V(RED) * t, 0.74)
-        x = (span / 2 + 5.11) * side
-        g.box([x, 0.0, -0.077], [8.0, 1.573, 0.24], V([0.011, 0.008, 0.012]), 0.09)
-        g.box([x, -0.765, 0.072], [8.0, 0.012, 0.018], V(RED) * t, 0.594)
-        h = (span / 2 + 0.64) * side
-        g.box([h, 0.0, -0.045], [0.063, 1.54, 0.156], V(SHADE) * t, 0.191)
-        for i in range(3):
-            g.box(
-                [h + side * (0.11 + 0.051 * i), -0.66, 0.013],
-                [0.018, 0.113, 0.023],
-                V(CREAM) * light,
-                0.571,
-                rz(-0.41),
-            )
-    q.add(g)
+    # Revisit the original opening, squeeze it to the final checkpoint's
+    # measured aperture, then enforce the mask across the residual slit.
+    narrow = ramp(11.12, 11.86, u)
+    refuse = ramp(12.23, 12.69, u)
+    gap = lerp(float(ODDS[0, 1]), float(ODDS[-1, 1]), narrow) * (1.0 - refuse)
+    r = 2.317 * size
+    center = vec(-2.346, 0.078 + 1.051 * r, 0.139)
+    yaw = 1.301 - 0.692 * rise + 0.551 * refuse + 0.49 * sink
+    register(track, center, r, yaw, gap, -1, 0.304 * size, 1.0 - sink)
+    if 11.56 < u < 12.69:
+        # Reject the attempted move on contact with the emitting face.
+        # Account for both camera-facing tori, including the fine outer line.
+        normal = ry(yaw) @ Z
+        sight = unit(eye - (track.p + track.M @ point))
+        front = sight @ (track.M @ normal)
+        angle = sqrt(max(0.0, 1.0 - front * front))
+        reach = max(radius * (angle + 0.133), radius * (angle * 1.18 + 0.022) + 0.013 * front)
+        stop = 0.152 * size + 0.019 * r + reach
+        point[0] += max(0.0, stop - normal @ (point - center)) / normal[0]
 
 
 # A single travelling shot. Neither the camera nor the vanishing point is at
@@ -169,6 +70,25 @@ def verdict(q, u):
     r = lerp(r, 0.414, leave)
     h = lerp(lerp(0.53, r * 1.226 + 0.077, arrival), 0.62194, leave)
     point = vec(x, h, lerp(0.24, 0.139, arrival) * (1 - leave))
+    if u > 10:
+        # An abortive reverse traversal. The ring is held against the
+        # entry face before ejecting it down the rail towards the well.
+        motion = glide(
+            u,
+            (
+                (10.0, -1.507, 0.346, 0.139),
+                (10.72, -0.212, 0.782, 0.139),
+                (11.21, -0.245, 1.985, 0.139),
+                (11.99, -1.849, 2.514, 0.139),
+                (12.27, -1.883, 2.513, 0.139),
+                (12.69, -1.011, 2.183, 0.139),
+                (13.23, -0.339, 0.345, 0.139),
+                (13.67, -0.256, 0.677, 0.139),
+                (14.19, -0.227, 0.345, 0.139),
+            ),
+        )
+        point = lerp(point, motion, win(u, 10.0, 15.804, 0.411, 1.669))
+        refused(track, u, q.camera[0], point, r)
     ring = stage + beam @ point
     rail(
         track,
@@ -254,7 +174,7 @@ def verdict(q, u):
     right = unit(np.cross(Y, axis))
     plane = np.stack((right, np.cross(axis, right), axis), 1)
     white(q, ring, r, o=plane, em=1.28)
-    pause = win(u, 6.49, 12.05, 0.83, 0.584)
+    pause = win(u, 6.49, 11.514, 0.83, 0.633)
     if pause > 0.001:
         # The remembered third gesture is enlarged above its source, then
         # scored out by the same sloping cut that removed LEAVE.
@@ -266,13 +186,6 @@ def verdict(q, u):
             mark.bar(p - 0.023 * Z, e - 0.023 * Z, 0.239 * pause, 0.044, BLACK, 0.016)
             mark.bar(p, e, 0.162 * pause, 0.052, HOT, 0.79)
         q.add(mark)
-    if fall > 0.0001:
-        # A solid girder drops into the light. The word is the negative space.
-        base = vec(0.24, lerp(8.741, 2.891, fall) - 11.396 * leave, -3.891 + 1.56 * fall)
-        girder = local(q, base, rz(0.128) @ ry(-0.136 + 0.248 * leave))
-        lamp = s(11.472, 12.159, u) * (1.0 - s(14.28, 15.18, u))
-        lintel(girder, fall, (1.0 - fall) * -0.97, lamp)
-        q.add(girder)
     q.uniforms.update(
         alarm=0.044 + 0.145 * arrival + 0.168 * attention - 0.045 * leave,
         night=0.36 * turn + 0.36 * leave,

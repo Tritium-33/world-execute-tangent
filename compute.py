@@ -328,10 +328,11 @@ def gestalt(g, b):
 
 def sonar(g, b, amount=1.0):
     # The score's local spectral envelope is baked at 60 Hz. The recorded bins do
-    # not move with the mouth of the cat; a pressure ridge travels across them.
+    # not move with the stripe relief. A pressure ridge travels across them.
     from spectrum import banks
 
     t = b - 176.0
+    amount *= .632 - .41 * win(t, 2.12, 7.57, 1.03, .74)
     j = np.arange(32)[:, None]
     x = np.linspace(-12.0, 12.0, 153)
     v = banks(b, x)
@@ -346,7 +347,7 @@ def sonar(g, b, amount=1.0):
     q = p[:, ::19].transpose(1, 0, 2)
     family(g, q, 0.012, PLATINUM, amount * 0.743)
     etched(g, p[9], 0.586, "FFT(x)", 0.247, BONE, amount, -1)
-    etched(g, p[24], 0.446, "|X(f)|", 0.253, BONE, amount)
+    etched(g, p[24], 0.364, "|X(f)|", 0.253, BONE, amount)
 
 
 def shadow(g, b):
@@ -556,10 +557,10 @@ def engrave(g, b):
         )
     if 159.91 <= b < 176.0:
         gestalt(g, b)
-        return 0.394 * win(b, 159.91, 177.49, 1.587, 1.427)
+        return 0.124 * win(b, 159.91, 177.49, 1.587, 1.427)
     if 176.0 <= b < 184.0:
         sonar(g, b)
-        return 0.632 * win(b, 174.953, 184.0, 1.154, 1.486)
+        return 0.211 * win(b, 174.953, 184.0, 1.154, 1.486)
     if 184.0 <= b < 192.0:
         shadow(g, b)
         return 0.362 * win(b, 184.0, 192.0, 1.614, 1.362) * (1.0 - 0.97 * s(189.25, 190.4, b))

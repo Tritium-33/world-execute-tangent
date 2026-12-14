@@ -17,6 +17,10 @@ def ratio(f, q):
         z.ps = []
         z.q = []
         z.instances = []
+    # The bare control must contain only the torus. In a shallow copy,
+    # bright inscriptions would otherwise enter the denominator as white pixels.
+    # Keep the original type in both the composite and the subtraction pass.
+    ring.letters = []
     ring.m = q.m[x : x + 2]
     rest.m = q.m[:x] + q.m[x + 2 :]
     rest.instances = q.instances

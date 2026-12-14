@@ -32,15 +32,17 @@ main{display:grid;grid-template-columns:minmax(0,1fr);gap:26px;align-items:stret
 .film{width:100%;background:#000;align-self:center;position:relative;aspect-ratio:16/9}
 video{display:block;width:100%;height:100%;object-fit:contain;position:absolute;inset:0}
 video:fullscreen{width:100%;height:100%;background:black}
-#error{padding:20px;position:absolute;top:20%;left:10%;right:10%;color:#fff;background:#222}
+#error{position:absolute;left:2%;top:3%;margin:0;padding:4px 8px;font:12px/1.5 Consolas,monospace;background:#09070cbd;color:var(--ivory);border-left:2px solid var(--red)}
 aside{border-top:1px solid var(--hair);display:flex;flex-direction:column;justify-content:center;gap:16px}
 aside h2{margin:0;font-size:17px;font-weight:750}
-aside .right{justify-content:space-between;padding-top:12px}
-#again,#mirror{color:var(--ivory);font-size:13px;border-bottom:1px solid var(--red)}
+aside .right{justify-content:space-between;padding-top:12px;flex-wrap:wrap;row-gap:6px}
+#again,#mirror,#detail{color:var(--ivory);font-size:13px;border-bottom:1px solid var(--red)}
 #scans{display:grid; grid-template-columns:repeat(3,1fr);gap:13px 9px}
 .stamp{min-width:0;color:var(--quiet);font:12px/1.6 Consolas,monospace;letter-spacing:.04em}
-.stamp div:first-child{background-color:#000;background-image:url("WE-08-XII.jpg");background-size:400% 300%;aspect-ratio:16/9}
-.tracing .stamp div:first-child{background-image:url("WE-08-trace.jpg");background-size:303.90625% 408.68056%}
+.stamp div:first-child{background-color:#000;background-image:url("WE-11-XII.jpg");background-size:400% 300%;aspect-ratio:16/9}
+.tracing .stamp div:first-child{background-image:url("WE-11-trace.jpg");background-size:303.90625% 408.68056%}
+.tracing.focus .stamp div:first-child{background-image:url("WE-11-changes.jpg")}
+.tracing.optical .stamp div:first-child{background-image:url("WE-11-optics.jpg")}
 .tracing.motif .stamp div:first-child{background-image:url("WE-08-motif.jpg")}
 .stamp div:last-child{display:flex;justify-content:space-between;align-items:center;padding:3px 0;color:inherit}
 .stamp[aria-current="true"] div:first-child,.stamp:hover div:first-child{outline:1px solid var(--red)}
@@ -261,6 +263,12 @@ footer .right{gap:14px}#full,#mute{font-size:13px;white-space:nowrap}
 .under a{color:var(--ivory);white-space:nowrap;border-bottom:1px solid var(--red)}
 @media(max-width:650px){.bar{font-size:12px;gap:10px}.under{align-items:flex-start}}
 @media(min-width:1101px) and (max-height:822px){aside{gap:9px}#scans{gap:6px 9px}.tip{font-size:12px}#study{font-size:12px}}
+#songTc{display:inline-block;min-width:108px;margin-right:18px;color:#cdc5b9}
+#liveCue{color:#dfd5c7}
+#probeCues{display:flex;gap:10px 24px;flex-wrap:wrap;margin:8px 0 18px}
+#probeCues button{color:#d3c9b7;border-bottom:1px solid #854039;font-size:13px}
+#probeCues button:hover{color:white}
+#probeCues[hidden]{display:none}
 </style>
 <div class="page">
 <header>
@@ -296,11 +304,11 @@ footer .right{gap:14px}#full,#mute{font-size:13px;white-space:nowrap}
  <div class="row"><button id="undo" disabled>撤回</button><button id="rewind">初始权重</button><button id="sync">跟随影片</button></div>
 </section>
  <div class="film" id="screen">
-  <video id="v" playsinline preload="metadata" poster="WE-08.jpg" src="WE-08-clean.mp4" aria-label="相切　音乐短片"></video>
+  <video id="v" playsinline preload="metadata" poster="WE-11-cover.jpg" src="WE-11-clean.mp4" aria-label="相切　音乐短片"></video>
   <canvas id="held" width="1920" height="1080" aria-hidden="true" hidden></canvas>
   <canvas id="letters" width="1920" height="1080" aria-hidden="true" hidden></canvas>
   <button id="big" type="button" title="播放影片" aria-label="播放影片"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 1 L19 10 L3 19 Z"/></svg></button>
-  <p id="error" hidden>请把 WE-08-preview.mp4 或 WE-08-clean.mp4 放到审片页旁边，再重新打开此页。</p>
+  <p id="error" hidden>请把 WE-11-preview.mp4 或 WE-11-clean.mp4 放到审片页旁边，再重新打开此页。</p>
  </div>
 <section id="outputBank" class="bank" hidden aria-label="激活与预测">
  <div class="cap"><b id="viewTitle">FFN.02</b><button id="heads" aria-label="切换神经元和注意力视图">看注意力 ↗</button></div>
@@ -317,25 +325,31 @@ footer .right{gap:14px}#full,#mute{font-size:13px;white-space:nowrap}
  <p class="help" id="netStatus" aria-live="polite"></p>
 </section>
  <aside id="picks" hidden>
-  <div class="right"><h2 id="heading">十二次执行</h2><button id="mirror" hidden>前后对照 ↔</button><button id="again">连播这一段 ↗</button></div>
+  <div class="right"><h2 id="heading">十二次执行</h2><button id="detail" aria-controls="scans" hidden>镜头细读</button><button id="mirror" hidden>前后对照 ↔</button><button id="again">连播这一段 ↗</button></div>
   <div id="scans"></div>
-  <div id="eclipse"><button data-sec="160.21">计数</button><button data-sec="161.8">封闭</button><button data-sec="164.10">独自续写</button><button data-sec="206.90">曲末</button><button id="pivot" aria-haspopup="dialog">绕到侧面 ↗</button><button id="order" aria-haspopup="dialog">无限递归 ↗</button></div>
+  <div id="eclipse"><button data-sec="160.21">计数</button><button data-sec="161.8">封闭</button><button data-sec="164.10">独自续写</button><button data-sec="212.767">曲末</button><button id="pivot" aria-haspopup="dialog">绕到侧面 ↗</button><button id="order" aria-haspopup="dialog">无限递归 ↗</button></div>
   <p id="study"></p>
-  <p class="tip"><span id="usage">点一格停在对应的重音。</span>时间码最后两位为帧号，每秒 60 帧。方向键 ← → 逐帧查看，空格键播放或暂停。</p>
+  <p class="tip"><span id="usage">点一格停在对应的重音。打开双终端，可查看计算这片折叶的坐标对。</span>时间码最后两位为帧号，每秒 60 帧。方向键 ← → 逐帧查看，空格键播放或暂停。</p>
  </aside>
 </main>
 <div id="transport">
-<div id="timeline"><input id="position" type="range" min="0" max="12447" step="1" value="0" aria-label="定位画面"></div>
+<div id="timeline"><input id="position" type="range" min="0" max="13119" step="1" value="0" aria-label="定位画面"></div>
 <footer>
  <div class="controls">
   <button id="play">播放</button><button id="prev" aria-label="上一帧" title="上一帧">‹</button><time id="tc">00:00:00</time><button id="next" aria-label="下一帧" title="下一帧">›</button>
  </div>
  <div class="markers"><select id="cue" aria-label="跳至段落"></select><button id="cycle" aria-pressed="false" title="循环播放当前片段"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9V7q0-3 3-3h10l-2.6-2.6M17 11v2q0 3-3 3H4l2.6 2.6M16 4l-2.6 2.6M4 16l2.6-2.6"/></svg><span>循环此段</span></button></div>
- <div class="right"><span class="footnote">03:27:28　 /　60 fps</span><button id="mute" type="button">静音</button><input id="volume" type="range" min="0" max="1" value="1" step=".01" aria-label="音量"><button id="full" type="button">全屏</button><a href="WE-08.mp4" id="direct" target="_blank" rel="noopener">打开影片 ↗</a></div>
+ <div class="right"><span class="footnote">03:38:40　 /　60 fps</span><button id="mute" type="button">静音</button><input id="volume" type="range" min="0" max="1" value="1" step=".01" aria-label="音量"><button id="full" type="button">全屏</button><a href="WE-11.mp4" id="direct" target="_blank" rel="noopener">打开影片 ↗</a></div>
 </footer>
 </div>
-<p class="warning"><b>02:28 — 02:42</b>　含连续明暗闪烁，可点「十二次执行」查看静帧。</p>
-<p id="explain" hidden>两侧显示一台有 9,992 个参数的手势 Transformer。开场回放训练记录。点「初始权重」回到训练后的起点，试着把同一动作连续记为 LEAVE，再换成 STAY。实验只在本页内存中运行，「跟随影片」会清除实验。</p>
+<p class="warning"><span id="songTc" class="mono">片头</span><b>02:33 — 02:48</b>　含连续明暗闪烁，可点「十二次执行」查看静帧。</p>
+<p id="explain" hidden><span id="liveCue"></span>两侧显示一台有 9,992 个参数的手势 Transformer。开场回放训练记录。点「初始权重」回到训练后的起点，试着把同一动作连续记为 LEAVE，再换成 STAY。实验只在本页内存中运行，「跟随影片」会清除实验。</p>
+<nav id="probeCues" aria-label="模型取样点" hidden>
+ <button data-t="143">井壁　K15 → Q19</button>
+ <button data-t="144.95" data-blade="4">停顿　K17</button>
+ <button data-t="152.011" data-blade="4">第五声　折叶</button>
+ <button data-t="161.83" data-blade="11">封闭　末片</button>
+</nav>
 </div>
 <dialog id="orbit" aria-labelledby="orbitTitle">
  <div class="bar">
@@ -355,24 +369,32 @@ footer .right{gap:14px}#full,#mute{font-size:13px;white-space:nowrap}
 </dialog>
 <script src="network-data.js"></script>
 <script src="decoder.js"></script>
+<script src="probe.js"></script>
 <script src="caption-data.js"></script>
 <script src="booth.js"></script>
 <script>
 "use strict"
 const $ = id => document.getElementById(id)
 const v = $("v")
-const peaks = [148.311,149.251,150.166,151.096,152.011,152.941,153.866,154.791,155.696,156.636,157.556,158.476].map(t=>Math.round(t*60))
+// The video includes a silent leader. The model and caption data stay on song time.
+const leader=320, lastFrame=leader+12800-1
+const filmFrame=t=>leader+Math.round(t*60)
+const peaks = [148.311,149.251,150.166,151.096,152.011,152.941,153.866,154.791,155.696,156.636,157.556,158.476].map(filmFrame)
 const two = n => String(n).padStart(2,"0")
 const clock = n => [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(two).join(":")
 let current = 0
+let stillMode = false
+booth.clock=()=>(current-leader)/60
 let segment = false
 let high = false
 let compact = false
+let printed = false
 let pendingSwitch=null
 const held=$("held")
 function caption(n){
+  n-=leader
   const cv=$('letters')
-  if(!showSubs||!window.captionData){
+  if(!showSubs||high&&printed||!window.captionData){
     cv.hidden=true
     return
   }
@@ -411,15 +433,16 @@ const screenBox=$("screen")
 const track=$("position")
 function linkFile(){
   if(!high&&compact){
-    $("direct").href="WE-08-preview.mp4"
+    $("direct").href="WE-11-preview.mp4"
     $("direct").title="打开 720p 无字幕预览版"
     return
   }
-  $("direct").href=high?"WE-08-4K.mp4":showSubs?"WE-08.mp4":"WE-08-clean.mp4"
-  $("direct").title=high?"打开无字幕版 4K 母版":showSubs?"打开含英文字幕的 1080p 影片":"打开无字幕版 1080p 影片"
+  const text=showSubs||high&&printed
+  $("direct").href="WE-11"+(high?"-4K":"")+(text?"":"-clean")+".mp4"
+  $("direct").title="打开"+(text?"含英文字幕的":"无字幕版 ")+(high?"4K":"1080p")+" 影片"
 }
 function station(on){
-  for(const name of ["inputBank","outputBank","explain"])$(name).hidden=!on
+  for(const name of ["inputBank","outputBank","explain","probeCues"])$(name).hidden=!on
   $("lab").setAttribute("aria-expanded",String(on))
   document.body.classList.toggle("calculator",on)
   if(on){
@@ -428,6 +451,7 @@ function station(on){
     for(const name of ["trace","math","tray"])$(name).setAttribute("aria-expanded","false")
   }
   booth.show(on)
+  if(on)show(current)
 }
 $("lab").onclick=()=>station(!booth.active)
 $("titleToggle").onclick=()=>{
@@ -486,7 +510,7 @@ function placeMarkers(){
   for(const {n,label} of cues.slice(1)){
     const pip=document.createElement("span")
     pip.className="pip"
-    pip.style.left=(n/12447*100)+"%"
+    pip.style.left=(n/lastFrame*100)+"%"
     pip.title=label
     $("timeline").append(pip)
   }
@@ -495,28 +519,45 @@ function placeMarkers(){
       const t=Number(el.dataset.sec)
       const title=document.createElement("strong")
       title.textContent=el.textContent
-      const meaning=t<161?"左端重放了六次离开，右端只认得六次留下。中间空了。":t<163?"叶片在镜头和白环之间合拢。点「绕到侧面」，还能看见它在发光。":t<202?"白色指针按下停顿，红线却把它划掉。模型把自己上一次的输出送回输入端。":"两侧熄灭。同一个球面既是上一重的外壁，又是下一重的起点。点「无限递归」，慢慢退远一重。"
+      const meaning=t<161?"左端重放了六次离开，右端只认得六次留下。中间空了。":t<163?"叶片在镜头和白环之间合拢。点「绕到侧面」，还能看见它在发光。":t<202?"白色指针按下停顿，红线却把它划掉。模型把自己上一次的输出送回输入端。":"两侧熄灭。看近处的红轨如何从远处的刻线前掠过。点「无限递归」可以单独观察一个周期。"
       $("study").replaceChildren(title,document.createTextNode(meaning))
-      seek(Math.round(t*60))
+      seek(filmFrame(t))
     }
 }
 const cast=["定心","第一球面","正八面体","第二球面","正二十面体","第三球面","正十二面体","第四球面","正四面体","第五球面","立方体","第六球面"]
-const frameAt=b=>Math.round((.166+b*60/130)*60)
+const frameAt=b=>filmFrame(.166+b*60/130)
 const maths = [69.96,74.81,76.68,79.91,81.55,82.39,85.19,91.59,98.77,104.78,108.19,111.19].map(frameAt)
 const seal = frameAt(350.223)
 const mathKeys=["停顿的坐标","一次回看","旋转位置编码","圆与正弦","注意力","割线","切线","滑动窗口","电流与激活","对数螺线","收束","自然常数 e"]
 
-const gestures = [14.36,21.84,28.6,58.4,139.8,241.34,247.28,252.548,268.815,284.6,390.11,395.88].map(b=>Math.round((.166+b*60/130)*60))
+const gestures = [14.36,21.84,28.6,58.4,139.8,241.34,247.28,252.548,268.815,284.6,390.11,395.88].map(frameAt)
+// The twelve sample times are also used by proofs.CHANGES, in song beats.
+const details = [148.62,149.56,150.32,165.42,171.85,181.36,283.12,284.10,285.20,313.97,329,342.99].map(frameAt)
+const detailNotes = [
+  ["向前","红线上有四十八枚凹痕。每一枚读取第二层末端一个神经元的激活。"],
+  ["穿过","闸片让出圆盘面积的 43.27%。这是模型在六次误记之前给 LEAVE 的概率。"],
+  ["回望","白环从另一侧出来。记住切口的斜度与红点的位置，点「两道闸」往返比较。"],
+  ["洞壁","茄子旁边有个暗环。白环一动，它也跟着动。"],
+  ["剖面","镜头拉开，红点、二十四片薄片、白环和斜壁出现在同一束光里。"],
+  ["蹭空","白环停了一下，虎斑猫却向右多走了一步。把它与开场那次停顿放在一起看。"],
+  ["折返","同一个圆盘，这次白环从右侧回来。红点已经越过切口。"],
+  ["撞上","误记后的 LEAVE 只剩约 0.54%。窄缝还在，白环却再也穿不过去。"],
+  ["封死","机器又屏蔽了 LEAVE。最后一缕光熄灭。六次误记改变了选择的概率，最后这一步才把出口锁死。"],
+  ["那次停顿","矩阵末行的 Q19 回看 K17。第二层第二个头分给这次停顿的注意力升至 81.40%。"],
+  ["第五声","第二头的第一对坐标写进第五片折叶。打开「双终端」，可沿同一位置核对它的点积。"],
+  ["第十二声","两侧的九步续写首尾相随。正面只剩一小截白弧。计数后，最后一片才完全遮住白环。"]
+]
 let points = peaks
 const cards = []
 const cues = [
  [0,"开场"],[8,"手势"],[32,"活字片名"],[52,"停顿"],[64,"词嵌入"],[72,"旋转位置编码"],[78.66,"圆与正弦"],
  [84,"切线"],[88,"递归"],[96,"电流"],[101,"螺旋城"],[108.1,"自然常数 e"],[112,"2017 纪元"],[120,"残差"],
- [128,"选择"],[136,"Softmax"],[144,"房间"],[160,"变形"],[176,"猫眼"],[184,"日食"],[192,"角色互换"],
+ [128,"选择"],[136,"Softmax"],[144,"第一道闸"],[152,"房间"],[160,"洞壁"],[176,"虎斑"],[184,"日食"],[192,"角色互换"],
  [200,"昼夜"],[208,"交换"],[216,"预判"],[224,"回声"],[240,"离开"],[256,"删去"],[272,"神殿"],
- [288,"间奏"],[320,"十二次执行"],[344,"计数"],[350,"封闭"],[352,"独自续写"],[384,"重演"],[400,"代数"],
- [416,"尾声"],[445,"无限递归"]
-].map(([b,label])=>({n:b===0?0:Math.ceil((.166+b*60/130)*60-1e-7),label}))
+ [282,"第二道闸"],[288,"间奏"],[304,"停顿的权重"],[320,"十二次执行"],[344,"计数"],[350,"封闭"],[352,"独自续写"],[384,"重演"],[400,"圆镜"],
+ [416,"等面积"],[445,"终端关闭"],[446.54,"坠落"],[448.8,"无限递归"]
+].map(([b,label])=>({n:leader+(b===0?0:Math.ceil((.166+b*60/130)*60-1e-7)),label}))
+cues.unshift({n:0,label:"光敏警告"})
 const menu = $("cue")
 const cycle = $("cycle")
 cues.forEach(({n,label},i)=>menu.add(new Option(clock(n).slice(0,5)+"　"+label,i)))
@@ -530,7 +571,7 @@ function jump(n){
   $("big").hidden=true
   const t=(n+.28)/60
   if(pendingSwitch)pendingSwitch.time=t
-  v.currentTime=t
+  if(!stillMode)v.currentTime=t
   show(n)
 }
 cycle.onclick=()=>{
@@ -555,13 +596,22 @@ v.onended=()=>{
   }
 }
 function show(n){
-  current = Math.min(12447,Math.max(0,n))
+  current = Math.min(lastFrame,Math.max(0,n))
   $("tc").textContent = clock(current)
   track.value=current
   track.setAttribute("aria-valuetext",clock(current))
-  $("timeline").style.setProperty("--now",(100*current/12447)+"%")
-  caption(current)
-  if(booth.active)booth.step(current/60)
+  $("timeline").style.setProperty("--now",(100*current/lastFrame)+"%")
+  if(stillMode)showStill(current)
+  else caption(current)
+  if(booth.active){
+    booth.step(booth.clock())
+    const b=(booth.clock()-.166)*130/60
+    const detail=$("liveCue")
+    const cue=current<leader?"警告片头，等待原曲开始。":b>=304&&b<319.32?"中央矩阵重放第二层第二头对停顿 K17 的七次观察。这里的百分比是注意力权重。":b>=320&&b<344?"正在查看 K17 的十二片折叶。选中一片，查看它的点积分项。":b>=344&&b<350?"计数时，两侧重放六次误记。":b>=350&&b<352?"最后一片已经合拢。白环仍在后面。":""
+    if(detail.textContent!==cue)detail.textContent=cue
+  }
+  $("songTc").textContent=current<leader?"片头":("原曲 "+clock(current-leader))
+  $("tc").title=$("songTc").textContent
   if(document.activeElement!==menu)menu.selectedIndex=cueAt(current)
   if(!$("picks").hidden)cards.forEach((el,i)=>{
     const hit=Math.abs(current-points[i])<4
@@ -573,17 +623,18 @@ function seek(n){
   segment = false
   v.pause()
   if(pendingSwitch)pendingSwitch.play=false
-  n = Math.max(0,Math.min(n,12447))
+  n = Math.max(0,Math.min(n,lastFrame))
   looping(-1)
   jump(n)
 }
 function toggle(){
+  if(stillMode){seek(0);return}
   segment = false
   if(v.paused) v.play().catch(()=>{})
   else v.pause()
 }
-function quality(uhd){
-  if(uhd===high) return
+function quality(uhd,force=false){
+  if(uhd===high&&!force) return
   high=uhd
   // Hold the actual projected frame while the other decode stream seeks.
   if(held.hidden&&$("big").hidden&&v.readyState>=2&&!v.seeking){
@@ -592,7 +643,13 @@ function quality(uhd){
   }
   const state={time:pendingSwitch?.time??v.currentTime,play:pendingSwitch?.play??!v.paused}
   pendingSwitch=state
-  const file=uhd?"WE-08-4K.mp4":compact?"WE-08-preview.mp4":"WE-08-clean.mp4"
+  const file=uhd?(printed?"WE-11-4K.mp4":"WE-11-4K-clean.mp4"):compact?"WE-11-preview.mp4":"WE-11-clean.mp4"
+  const locked=uhd&&printed
+  const button=$("titleToggle")
+  button.disabled=locked
+  button.title=locked?"本文件内嵌英文像素字幕。加载 4K 无字幕母版后可独立开关。":""
+  button.setAttribute("aria-pressed",String(locked||showSubs))
+  caption(current)
   linkFile()
   $("error").hidden=true
   $("hd").classList.toggle("active",!uhd)
@@ -601,19 +658,20 @@ function quality(uhd){
   $("uhd").setAttribute("aria-pressed",String(uhd))
   v.onloadedmetadata=()=>{
     if(pendingSwitch!==state)return
-    v.currentTime=state.time
+    if(state.time>0||$("big").hidden)v.currentTime=state.time
     if(state.play)v.play().catch(()=>{})
   }
   v.src=file
   v.load()
 }
 function tick(t){
+  if(stillMode)return
   if(pendingSwitch){
     if(v.seeking||v.readyState<2||Math.abs(v.currentTime-pendingSwitch.time)>.10&&v.paused)return
     pendingSwitch=null
     held.hidden=true
   }
-  if(segment && t>=162.59){
+  if(segment && t>=162.59+leader/60){
     v.pause()
     segment=false
     return
@@ -627,6 +685,35 @@ function tick(t){
     show(n)
   }
 }
+const optics = [165.42,168.89,171.85,178.10,181.36,400.72,406.42,415.32,421.76,433.5,437.86,442.2].map(frameAt)
+const opticsNotes = [
+  ["暗环","先看茄子左下角的小圆环。它和白环总在同一刻转向。"],
+  ["同一面墙","二十四道截面错开又拼合，投影换成剖开的番茄。白环的影子仍留在一旁。"],
+  ["转身","沿着光往回看，薄片、白环、红点。白环只看得见面前的影子，我们看见了它身后的光源。"],
+  ["第一次靠近","虎斑猫仰头蹭到白环。背上的二十四道纹路取自动作模型第二层的四十八个前馈激活。"],
+  ["第二次落空","白环停下了。猫按预测向右多走一步，仰头去蹭那个空位。开场它也猜错了这一步。"],
+  ["圆镜","只剩下一颗红点。它向圆镜的不同位置发出光，每一条线只反射一次。"],
+  ["光的包络","3,072 条反射线在同一条曲线上相切，积出一条心脏线。把尖点当作极点，圆镜半径记为 R。"],
+  ["翻面","白色光标已经离开。沿着圆的边缘看过去，心形收成一道窄缝。"],
+  ["空的焦点","红点绕着空处运动。长而窄的扇面和短而宽的扇面各花一拍，面积相等。"],
+  ["远","这是最远的一拍。红点走得慢，焦点到红点的连线最长。"],
+  ["近","近处的速度约为远处的 6.75 倍。一个周期是八拍，每一拍扫过椭圆面积的八分之一。"],
+  ["撤光","轨道的刻度退下，终端就要熄灭。下一次拉远时，你会看见这颗红点从来没有离开过的地方。"]
+]
+const measurements = [
+  ["预训练","左边是 390 步训练损失。右边每列预测上方那个动作，最亮的横划落在概率最高的一行。第三列顶上明明是停顿，模型却选了向右。"],
+  ["示范微调","左边八行是要求复述的动作。右边取第一行，白、红比较微调前后的目标概率。第三步的停顿从 33.18% 升到 48.05%。"],
+  ["偏好评分","看两条路的终点。评分器从 256 对示范里学到偏爱折返，给左边 +4.402，右边 −2.922。第十一声还要用到它。"],
+  ["策略更新","八条路径各占一行。左边看奖励比同组平均值高多少，右边看更新后对数概率的变化。四条更常出现，四条更少。"],
+  ["嵌入查表","左侧按行读出二十个符号。右侧每一行是二十四个分量。第 17 号位置的停顿被照亮，早先的停顿和它查到相同的向量。"],
+  ["旋转位置编码","左侧四个旋臂是同一个查询的四对坐标。细针指向旋转前，红针指向旋转后。右侧把二十个位置的结果按序摊开。"],
+  ["因果注意力","左下三角只容许回看。右侧把最后一行展开，第二层第二个头从 Q19 分给 K17 的权重为 81.40%。"],
+  ["稀疏专家","左侧八个出口只走两条。右侧两排各有十二个激活，第 7、4 号专家对输出的权重分别为 62.76% 和 37.24%。"],
+  ["采样温度","左边八个原始分数固定。右边从上到下分别用 0.38、1 和 2.4 作温度。温度越高，低分选项也能分到一些概率。"],
+  ["核采样","左边的累积概率跨过 0.90，留下三个符号。右边重新分配圆周。抽到的 0.86965 落进第三段，这次向左上走。"],
+  ["八选一","左边八条候选共用第三声的评分器。第五条 ↖ ↖ Ⅱ → ↘ 以 +4.575 胜出。这一次只挑选，模型的权重保持不变。"],
+  ["自回归","左侧每行挑最大值，送回下一轮。右侧顺时针读出九个符号。S 是留下，^ 是重新开始。没有任何一步需要等白环回应。"]
+]
 const etch=[
   "两道刻线穿过白环的圆心。自此，每次拉远，白环都被留在世界的正中。",
   "停顿的二十四个分量绕成赤道，正负决定颜色，长短记录数值的大小。",
@@ -665,16 +752,22 @@ const traceText=[
  "一次拦截被记录为一次留下。",
  "重复的选择已改变下一次预测。",
  "出口从可选项中剔除。",
- "最初那排手势也被划掉。白环自己的动作成了禁令的对象。",
+ "同一道闸只剩不到百分之一的开口。白环被挡了回来。",
  "错误记忆越积越多，红色曲线上的损失却越来越小。",
  "同一处停顿，输入轨迹空了，预测还在继续。"
 ]
 function annotation(i){
   const box=$("study")
   const title=document.createElement("strong")
+  if(points===details||points===optics){
+    const entry=(points===details?detailNotes:opticsNotes)[i]
+    title.textContent=entry[0]+"　"+clock(points[i])
+    box.replaceChildren(title,document.createTextNode(entry[1]))
+    return
+  }
   const trace=points===gestures, math=points===maths
-  title.textContent=math?mathKeys[i]:trace?"动作　"+clock(gestures[i]):cast[i]
-  box.replaceChildren(title,document.createTextNode(math?mathText[i]:trace?traceText[i]:etch[i]))
+  title.textContent=math?mathKeys[i]:trace?"动作　"+clock(gestures[i]):cast[i]+"　·　"+measurements[i][0]
+  box.replaceChildren(title,document.createTextNode(math?mathText[i]:trace?traceText[i]:measurements[i][1]+" "+etch[i]))
 }
 const arc=$("orbit")
 const turn=$("turn")
@@ -701,6 +794,7 @@ function advance(){
 function examine(mode){
   v.pause()
   scales=mode
+  turn.preload="auto"
   const src=mode?"WE-08-order.mp4":"WE-08-parallax.mp4"
   if(turn.getAttribute("src")!==src){
     turn.setAttribute("src",src)
@@ -724,7 +818,8 @@ function examine(mode){
 $("pivot").onclick=()=>examine(false)
 $("order").onclick=()=>examine(true)
 $("shut").onclick=()=>arc.close()
-arc.onclose=()=>turn.pause()
+// A queued close can arrive after the other reel has already been opened.
+arc.onclose=()=>{if(!arc.open)turn.pause()}
 $("run").onclick=turn.onclick=advance
 $("front").onclick=()=>aim(0)
 $("side").onclick=()=>aim(scales?240:300)
@@ -745,7 +840,7 @@ turn.onended=()=>{indicate(+bearing.max);$("run").textContent="再看"}
 
 function drawer(selected){
   if(booth.active)station(false)
-  const math=selected===maths, strip=selected!==peaks
+  const math=selected===maths, strip=selected!==peaks, focus=selected===details, optical=selected===optics
   $("eclipse").hidden=strip
   const opened=points!==selected||$("picks").hidden
   points=selected
@@ -753,20 +848,24 @@ function drawer(selected){
   $("picks").hidden=!opened
   $("picks").classList.toggle("tracing",strip)
   $("picks").classList.toggle("motif",math)
-  for(const [name,set] of [["tray",peaks],["trace",gestures],["math",maths]])
+  $("picks").classList.toggle("focus",focus)
+  $("picks").classList.toggle("optical",optical)
+  $("detail").hidden=!strip
+  $("detail").textContent=optical?"数学显影":math?"洞壁与引力":focus?"动作回看":"镜头细读"
+  for(const [name,set] of [["tray",peaks],["trace",focus?details:gestures],["math",optical?optics:maths]])
     $(name).setAttribute("aria-expanded",String(opened&&points===set))
-  $("heading").textContent=math?"数学显影":strip?"动作回看":"十二次执行"
-  $("again").hidden=strip
+  $("heading").textContent=optical?"洞壁与引力":focus?"镜头细读":math?"数学显影":strip?"动作回看":"十二次执行"
+  $("again").hidden=strip||stillMode
   $("mirror").hidden=!strip
-  $("mirror").textContent=math?"两个 e ↔":"前后对照 ↔"
-  $("usage").textContent=math?"点一格停在这一帧。「两个 e」往返于螺旋城与封口之间。":strip?"点选画面可停到这一帧。「前后对照」切换第 04 和第 12 格。":"点一格停在对应的重音。"
+  $("mirror").textContent=optical?"远与近 ↔":focus?"两道闸 ↔":math?"两个 e ↔":"前后对照 ↔"
+  $("usage").textContent=optical?"点「远与近」对照同一周期里各占一拍的两块面积。":focus?"点选画面可停在这一帧。「两道闸」切换第 02 和第 08 格。":math?"点一格停在这一帧。「两个 e」往返于螺旋城与封口之间。":strip?"点选画面可停到这一帧。「前后对照」切换第 04 和第 12 格。":"点一格停在对应的重音。"
   if(opened){
     const near=points.reduce((j,n,i)=>Math.abs(n-current)<Math.abs(points[j]-current)?i:j,0)
     if(Math.abs(points[near]-current)<35)annotation(near)
     else {
       const label=document.createElement("strong")
-      label.textContent=math?"选一帧看光从哪里来":strip?"沿着白环的动作读":"一个圆心，十一层世界"
-      $("study").replaceChildren(label,document.createTextNode(math?"从停顿的二十四个分量出发，走到螺旋城的 e。":strip?"跟踪最初那一次停顿，看看它在后半段怎样重现。":"第一声定下圆心，六个球面和五种正多面体依次合拢。点静帧查看每一层。"))
+      label.textContent=optical?"看见是谁在发光":focus?"同一扇门":math?"选一帧看光从哪里来":strip?"沿着白环的动作读":"一个圆心，十一层世界"
+      $("study").replaceChildren(label,document.createTextNode(optical?"光从红点出发，先在墙上留下白环的影子，最后绕着一个空焦点运动。":focus?"白环第一次穿过这道缝。等它沿原路返回时，闸口还剩多宽？":math?"从停顿的二十四个分量出发，走到螺旋城的 e。":strip?"跟踪最初那一次停顿，看看它在后半段怎样重现。":"第一声定下圆心，六个球面和五种正多面体依次合拢。点静帧看每一层。两侧是原模型和配套实验各自的观测。"))
     }
   }
   if(opened)cards.forEach((tile,i)=>{
@@ -774,15 +873,28 @@ function drawer(selected){
     const y=strip?(10+Math.floor(i/3)*586)/(2354-576):Math.floor(i/4)/2
     tile.firstElementChild.style.backgroundPosition=x*100+"% "+y*100+"%"
     tile.lastElementChild.lastElementChild.textContent=clock(points[i])
-    tile.title=math?mathKeys[i]:strip?clock(points[i]):cast[i]
+    tile.title=optical?opticsNotes[i][0]:focus?detailNotes[i][0]:math?mathKeys[i]:strip?clock(points[i]):cast[i]+" · "+measurements[i][0]
     tile.setAttribute("aria-label","第 "+(i+1)+" 格　"+tile.title+" "+clock(points[i]))
   })
   show(current)
 }
 $("tray").onclick=()=>drawer(peaks)
-$("trace").onclick=()=>drawer(gestures)
-$("math").onclick=()=>drawer(maths)
+$("trace").onclick=()=>drawer(!$("picks").hidden&&points===details?details:gestures)
+$("detail").onclick=()=>drawer(points===maths?optics:points===optics?maths:points===details?gestures:details)
+$("math").onclick=()=>drawer(!$("picks").hidden&&points===optics?optics:maths)
 $("mirror").onclick=()=>{
+  if(points===optics){
+    const i=Math.abs(current-optics[9])<35?10:9
+    annotation(i)
+    seek(optics[i])
+    return
+  }
+  if(points===details){
+    const i=Math.abs(current-details[1])<35?7:1
+    annotation(i)
+    seek(details[i])
+    return
+  }
   if(points===maths){
     if(Math.abs(current-maths[11])<48){
       seek(seal)
@@ -821,7 +933,7 @@ peaks.forEach((n,i)=>{
 $("again").onclick=()=>{
   looping(-1)
   segment=true
-  v.currentTime=147.52
+  v.currentTime=147.52+leader/60
   v.play().catch(()=>{segment=false})
 }
 $("hd").onclick=()=>quality(false)
@@ -833,8 +945,60 @@ v.onplay=()=>{$("play").textContent="暂停";$("big").hidden=true;reveal()}
 v.onpause=()=>{$("play").textContent="播放";reveal()}
 v.onloadeddata=v.onseeked=()=>tick(v.currentTime)
 v.ontimeupdate=()=>tick(v.currentTime)
+// The source distribution includes stills so the model can be explored without a video.
+const story=[14.36,35.7,81.55,111.19,165.42,181.36,247.1,284.6,335.021,350.223,421.76,454.78].map(frameAt)
+const stillIndex=new Map()
+for(const [timeline,url] of [[story,"WE-11-story.jpg"],[maths,"WE-08-motif.jpg"],[gestures,"WE-11-trace.jpg"],[details,"WE-11-changes.jpg"],[optics,"WE-11-optics.jpg"],[peaks,"WE-11-XII.jpg"]]){
+  timeline.forEach((n,i)=>stillIndex.set(n,{url,i,wide:timeline===peaks}))
+}
+const stills=[...stillIndex.keys()].sort((a,b)=>a-b)
+let shown=-1
+function showStill(n){
+  const near=n===0?0:stills.reduce((a,b)=>Math.abs(b-n)<Math.abs(a-n)?b:a)
+  if(near===shown)return
+  shown=near
+  const pic=stillIndex.get(near)
+  const image=new Image()
+  image.onload=()=>{
+    if(shown!==near)return
+    const ctx=held.getContext("2d")
+    if(!pic)ctx.drawImage(image,0,0,held.width,held.height)
+    else{
+      const {wide,i}=pic, cols=wide?4:3
+      const x=(wide?960:1034)*(i%cols)+(wide?8:10)
+      const y=(wide?540:586)*Math.floor(i/cols)+(wide?4:10)
+      ctx.drawImage(image,x,y,wide?944:1024,wide?531:576,0,0,held.width,held.height)
+    }
+    held.hidden=false
+    $("error").textContent=near?"静帧　"+clock(near):"静帧版　·　双终端可交互"
+    $("error").hidden=false
+  }
+  image.src=pic?pic.url:"WE-11-cover.jpg"
+}
+function stepStill(direction){
+  seek(direction>0?stills.find(n=>n>current)??0:stills.findLast(n=>n<current)??0)
+}
+function gallery(){
+  if(stillMode)return
+  stillMode=true
+  pendingSwitch=null
+  $("big").hidden=true
+  for(const id of ["titleToggle","direct","uhd","cycle","again","volume","mute","hd","letters"])$(id).hidden=true
+  $("error").title="本地没有影片。点选静帧或拖动时间轴查看对应时刻的模型。将 WE-11-preview.mp4 放到页面旁并刷新可播放影片。"
+  $("play").textContent="封面"
+  $("prev").title="上一张静帧"
+  $("next").title="下一张静帧"
+  $("prev").onclick=()=>stepStill(-1)
+  $("next").onclick=()=>stepStill(1)
+  show(current)
+}
 function recover(){
-  // Git includes the portable copy. Higher-resolution files can live beside it.
+  if(stillMode)return
+  if(high&&!printed){
+    printed=true
+    quality(true,true)
+    return
+  }
   if(high){
     $("uhd").hidden=true
     quality(false)
@@ -847,9 +1011,11 @@ function recover(){
     quality(false)
     return
   }
-  held.hidden=true
-  pendingSwitch=null
-  $("error").hidden=false
+  if(!$("uhd").hidden){
+    quality(true)
+    return
+  }
+  gallery()
 }
 v.onerror=recover
 if(v.error)recover()
@@ -865,14 +1031,25 @@ document.addEventListener("keydown",e=>{
   if(e.code==="KeyF"){e.preventDefault();full();return}
   if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
     e.preventDefault()
-    seek(current+(e.key==="ArrowRight"?1:-1))
+    if(stillMode)stepStill(e.key==="ArrowRight"?1:-1)
+    else seek(current+(e.key==="ArrowRight"?1:-1))
   }else if(e.code==="Space"&&(!e.target.closest("button")||e.target===$("play"))){
     e.preventDefault()
     toggle()
   }
 })
+for(const button of $("probeCues").querySelectorAll("button")){
+  button.onclick=()=>{
+    seek(filmFrame(Number(button.dataset.t)))
+    if(!booth.manual)booth.clear()
+    if(button.dataset.blade!=null)booth.leaf(Number(button.dataset.blade))
+  }
+}
 placeMarkers()
 linkFile()
 show(0)
+if(location.hash==="#changes")drawer(details)
+if(location.hash==="#optics")drawer(optics)
+if(location.hash==="#xii")drawer(peaks)
 </script>
 </html>
